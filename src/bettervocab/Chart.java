@@ -5,7 +5,13 @@ import static com.megacrit.cardcrawl.core.Settings.*;
 
 final class Chart {
     private static final int COUNT = 14, LEFT = -483, STEP = 79, BASE = -182, HEIGHT = 251;
-    private static final Color PENDING = Color.valueOf("97a6b7ab");
+    private static final Color KNOWN = Color.valueOf("92ae58ff");
+    private static final Color FUZZY = Color.valueOf("e4aa3fff");
+    private static final Color FORGOT = Color.valueOf("d96343ff");
+    private static final Color REVIEW = Color.valueOf("5899c1ff");
+    private static final Color PENDING = Color.valueOf("586570ff");
+    private static final Color LIGHT = Color.valueOf("fff3bd55");
+    private static final Color SHADE = Color.valueOf("17122460");
     private static final Color FOCUS = Color.valueOf("dfc98524");
     private final Study study;
     private final int[] pending = new int[COUNT];
@@ -53,12 +59,12 @@ final class Chart {
             if (i == selected) ui.rect(x, -66, STEP - 8, 334, FOCUS);
             float top = BASE;
             if (split) {
-                top = bar(ui, x, top, d.total() - d.fresh, BLUE_TEXT_COLOR);
-                top = bar(ui, x, top, d.fresh, Ui.GRADES[0]);
+                top = bar(ui, x, top, d.total() - d.fresh, REVIEW);
+                top = bar(ui, x, top, d.fresh, FUZZY);
             } else {
-                top = bar(ui, x, top, d.known, Ui.GRADES[0]);
-                top = bar(ui, x, top, d.fuzzy, Ui.GRADES[1]);
-                top = bar(ui, x, top, d.forgot, Ui.GRADES[2]);
+                top = bar(ui, x, top, d.known, KNOWN);
+                top = bar(ui, x, top, d.fuzzy, FUZZY);
+                top = bar(ui, x, top, d.forgot, FORGOT);
             }
             top = bar(ui, x, top, pending[i], PENDING);
             if (d.total() + pending[i] > 0) ui.label(Integer.toString(d.total() + pending[i]), x, top + 16, 70, 15, CREAM_COLOR);
@@ -68,12 +74,12 @@ final class Chart {
         Study.Day d = days[selected];
         ui.title(first + selected == today ? "今天" : VocabularyPanel.date(first + selected), -523, -286, 120, 18, GOLD_COLOR);
         if (!split) {
-            ui.label("认识 " + d.known, -344, -286, 156, 17, Ui.GRADES[0]);
-            ui.label("模糊 " + d.fuzzy, -155, -286, 156, 17, Ui.GRADES[1]);
-            ui.label("忘记 " + d.forgot, 34, -286, 156, 17, Ui.GRADES[2]);
+            ui.label("认识 " + d.known, -344, -286, 156, 17, KNOWN);
+            ui.label("模糊 " + d.fuzzy, -155, -286, 156, 17, FUZZY);
+            ui.label("忘记 " + d.forgot, 34, -286, 156, 17, FORGOT);
         } else {
-            ui.label("复习 " + (d.total() - d.fresh), -288, -286, 215, 17, BLUE_TEXT_COLOR);
-            ui.label("新学 " + d.fresh, -35, -286, 215, 17, Ui.GRADES[0]);
+            ui.label("复习 " + (d.total() - d.fresh), -288, -286, 215, 17, REVIEW);
+            ui.label("新学 " + d.fresh, -35, -286, 215, 17, FUZZY);
         }
         ui.label("待学 " + pending[selected], 237, -286, 181, 17, Ui.MUTED);
         long seconds = d.millis / 1000;
@@ -84,6 +90,9 @@ final class Chart {
         if (value == 0) return base;
         float h = value * HEIGHT / (float) max;
         ui.rect(x, base + h / 2, 49, h, color);
+        ui.rect(x - 22, base + h / 2, 3, h, LIGHT);
+        ui.rect(x + 22, base + h / 2, 5, h, SHADE);
+        if (h > 6) ui.rect(x - 2, base + h - 1, 44, 2, LIGHT);
         return base + h;
     }
 }
