@@ -10,8 +10,6 @@ final class Chart {
     private static final Color FORGOT = Color.valueOf("d96343ff");
     private static final Color REVIEW = Color.valueOf("5899c1ff");
     private static final Color PENDING = Color.valueOf("586570ff");
-    private static final Color LIGHT = Color.valueOf("fff3bd55");
-    private static final Color SHADE = Color.valueOf("17122460");
     private static final Color FOCUS = Color.valueOf("dfc98524");
     private final Study study;
     private final int[] pending = new int[COUNT];
@@ -90,9 +88,6 @@ final class Chart {
         if (value == 0) return base;
         float h = value * HEIGHT / (float) max;
         ui.rect(x, base + h / 2, 49, h, color);
-        ui.rect(x - 22, base + h / 2, 3, h, LIGHT);
-        ui.rect(x + 22, base + h / 2, 5, h, SHADE);
-        if (h > 6) ui.rect(x - 2, base + h - 1, 44, 2, LIGHT);
         return base + h;
     }
 }
