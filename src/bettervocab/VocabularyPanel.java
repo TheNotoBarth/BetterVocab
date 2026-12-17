@@ -406,7 +406,6 @@ final class VocabularyPanel extends ModPanel {
         }
         ui.rect(183, -53, 2, 345, Ui.RULE);
         if (rows.isEmpty()) ui.label("暂无单词", -215, -42, 340, 20, Ui.MUTED);
-        double now = pick ? 0 : day + Memory.dayFraction();
         for (int i = 0; i < ROWS && page * ROWS + i < rows.size(); i++) {
             String word = rows.get(page * ROWS + i);
             int y = 89 - 55 * i;
@@ -423,7 +422,7 @@ final class VocabularyPanel extends ModPanel {
                     return;
                 }
             } else {
-                int progress = (int) Math.ceil(m.progress(now) * 100);
+                int progress = m.progressPercent();
                 Color color = m.mastered ? GOLD_COLOR : Ui.GRADES[progress > 60 ? 0 : progress > 25 ? 1 : 2];
                 ui.label(progress + "%", -519, y, 118, 17, color);
             }

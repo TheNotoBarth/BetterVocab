@@ -10,6 +10,27 @@ public final class StudyTest {
         return words.isEmpty() ? null : words.get(0);
     }
 
+    private static void progress(Lexicon dictionary, int day, ProgressFile file) throws Exception {
+        Study s = new Study(dictionary, new Study.Data());
+        s.data.book = Lexicon.Book.MANUAL;
+        s.answer("book", KNOWN, day, 400);
+        Memory book = s.data.learned.get("book");
+        book.dueDay = day + 364;
+        assert book.progressPercent() == 99;
+        book.dueDay = day + 365;
+        assert book.progressPercent() == 100;
+        book.dueDay = day + 400;
+        file.save(s.data);
+        s = new Study(dictionary, file.load());
+        book = s.data.learned.get("book");
+        assert next(s, day + 330) == null && book.progressPercent() == 100;
+        assert "book".equals(next(s, day + 400)) && book.progressPercent() == 100;
+        s.answer("book", FORGOT, day + 400, 400);
+        assert book.progressPercent() == 12 && "book".equals(next(s, day + 401));
+        book.mastered = true;
+        assert book.progressPercent() == 100 && next(s, day + 401) == null;
+    }
+
     private static void plans(Lexicon dictionary, int day, ProgressFile file) throws Exception {
         Study s = new Study(dictionary, new Study.Data());
         Study.Data data = s.data;
@@ -26,9 +47,6 @@ public final class StudyTest {
         data.newFirst = true;
         assert s.turn(day, 3).equals(Arrays.asList("apple", "ice cream", "take off"));
         assert s.newSlots(day) == 3;
-        Memory book = data.learned.get("book");
-        assert book.progress(day) == 0;
-        assert book.progress(day - 1 + book.startFraction) > .99;
         data.newOnly = true;
         data.newFirst = false;
         assert s.pending(day) == 4 && s.newSlots(day) == 3;
@@ -145,6 +163,7 @@ public final class StudyTest {
             }
             assert s.pending(d) == 0;
         }
+        progress(dict, day, file);
         plans(dict, day, file);
         System.out.println("通过：真实词典、逐行短语、选词、多卡、每日指标、学习顺序、移出及清空、换书、重启、日内与跨日调度、统计。"
                 + answered + " 次模拟反馈，" + (System.currentTimeMillis() - start) + " ms");

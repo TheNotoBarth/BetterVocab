@@ -12,7 +12,6 @@ final class Memory {
 
     int firstDay, lastDay, dueDay, difficulty, reviewDays, retryAt;
     double halfLife;
-    double startFraction;
     boolean mastered;
     Answer firstAnswer;
 
@@ -20,15 +19,11 @@ final class Memory {
         return pow(0.5, max(0, day - lastDay) / halfLife);
     }
 
-    static double dayFraction() {
-        return java.time.LocalTime.now().toNanoOfDay() / 86_400_000_000_000.0;
-    }
-
-    // Fraction of the scheduled interval remaining until the local due date.
-    double progress(double now) {
-        if (mastered) return 1;
-        if (now >= dueDay) return 0;
-        return min(1, (dueDay - now) / (dueDay - lastDay - startFraction));
+    // Display the full planned interval on a log scale. Only a new plan changes it.
+    int progressPercent() {
+        int days = dueDay - lastDay;
+        if (mastered || days >= 365) return 100;
+        return min(99, (int) round(100 * log1p(max(0, days)) / log1p(365)));
     }
 
     // MaiMemo DHP parameters (Ye, Su & Cao, KDD 2022). See licenses/SSP-MMC.txt.
@@ -71,7 +66,6 @@ final class Memory {
         dueDay = day + gap;
         firstAnswer = answer;
         lastDay = day;
-        startFraction = dayFraction();
         reviewDays++;
     }
 
