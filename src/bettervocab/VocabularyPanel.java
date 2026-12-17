@@ -15,7 +15,8 @@ import java.util.*;
 import static com.megacrit.cardcrawl.core.Settings.*;
 
 final class VocabularyPanel extends ModPanel {
-    private enum Tab { PICK, STATS, LEARNED }
+    private enum Tab { PICK, STATS, LEARNED, SETTINGS }
+    private enum Confirm { REMOVE, CLEAR }
     private static final int ROWS = 6;
     private static final Color HIGHLIGHT = Color.valueOf("f2d48823");
     private static final Color BACKDROP = Color.valueOf("060a10de");
@@ -27,8 +28,9 @@ final class VocabularyPanel extends ModPanel {
     private final Chart chart;
     private final List<String> rows = new ArrayList<>();
     private Tab tab = Tab.PICK;
+    private Confirm confirm;
     private boolean books, searching;
-    private int page, filter, day, unselected, slots;
+    private int page, filter, day, unselected, slots, toSelect;
     private String query = "", focus;
     private String previewWord;
     private List<String> heading, meaning, details;
@@ -46,7 +48,7 @@ final class VocabularyPanel extends ModPanel {
 
     private void rebuild() {
         day = Study.today();
-        slots = study.newSlots(day);
+
         rows.clear();
         unselected = 0;
         if (tab == Tab.LEARNED) {
@@ -54,13 +56,15 @@ final class VocabularyPanel extends ModPanel {
             Collections.reverse(rows);
             rows.sort(Comparator.comparingInt((String w) -> data.learned.get(w).lastDay).reversed());
         } else if (tab == Tab.PICK) {
+            slots = study.newSlots(day);
+            toSelect = Math.max(0, slots - study.selectedNew(day));
             for (String word : study.bookWords()) {
                 boolean fresh = study.isNew(word);
                 if (fresh) unselected++;
                 if (filter == 2 || filter == 0 && fresh) rows.add(word);
             }
             if (filter == 1) rows.addAll(data.selected);
-        } else {
+        } else if (tab == Tab.STATS) {
             chart.refresh(day);
         }
         if (!query.isEmpty()) rows.removeIf(w -> !w.toLowerCase(Locale.ROOT).contains(query));
@@ -101,8 +105,11 @@ final class VocabularyPanel extends ModPanel {
 
     @Override
     public void update() {
-        if (day != Study.today()) rebuild();
-        if (InputHelper.pressedEscape && details != null) {
+        if (day != Study.today() && confirm == null) rebuild();
+        if (InputHelper.pressedEscape && confirm != null) {
+            InputHelper.pressedEscape = false;
+            confirm = null;
+        } else if (InputHelper.pressedEscape && details != null) {
             InputHelper.pressedEscape = false;
             details = null;
         } else if (InputHelper.pressedEscape && (batch != null || books || searching || !query.isEmpty())) {
@@ -118,6 +125,7 @@ final class VocabularyPanel extends ModPanel {
         super.update();
         if (!isUp) {
             day = 0;
+            confirm = null;
             books = searching = false;
             batch = null;
             details = null;
@@ -169,25 +177,20 @@ final class VocabularyPanel extends ModPanel {
     private void paint(Ui context) {
         ui = context;
         if (day == 0) rebuild();
+        if (confirm != null) { confirmation(); return; }
         if (details != null) { definitions(); return; }
         if (batch != null) { importPreview(); return; }
         if (books) { bookPicker(); return; }
-        String[] tabs = {"选词", "统计", "已学 " + data.learned.size()};
+        String[] tabs = {"选词", "统计", "已学 " + data.learned.size(), "设置"};
         for (int i = 0; i < tabs.length; i++) {
             if (button(tabs[i], -507 + i * 159, 251, 140, tab.ordinal() == i)) {
                 tab = Tab.values()[i];
                 resetList();
             }
         }
-        if (button("−", 105, 251, 58, false)) {
-            data.target = Math.max(0, data.target - 5);
-            changed();
-        }
-        ui.title("每日 " + data.target, 220, 251, 150, 18, GOLD_COLOR);
-        if (button("+", 335, 251, 58, false)) {
-            data.target += 5;
-            changed();
-        }
+        String goal = data.target == 0 ? "只复习" : (data.newOnly ? "新学 " : "今日 ")
+                + study.completed(day) + " / " + data.target;
+        ui.title(goal, 220, 251, 270, 17, GOLD_COLOR);
         toggle(418, 251, data.enabled);
         if (button("回合背词", 518, 251, 145, false) || hit(418, 251, 48, 48)) {
             data.enabled = !data.enabled;
@@ -201,10 +204,83 @@ final class VocabularyPanel extends ModPanel {
             if (button("今天", 385, 157, 110, false)) chart.shift(0);
             if (button("下周", 510, 157, 110, false)) chart.shift(7);
             chart.draw(ui);
+        } else if (tab == Tab.SETTINGS) {
+            settings();
         } else {
             words();
         }
         if (mod.saveFailed) ui.label("学习记录保存失败", 0, -385, 400, 18, RED_TEXT_COLOR);
+    }
+
+    private void setting(String label, int y) {
+        ui.leftLabel(label, -480, y, 370, 19, CREAM_COLOR);
+        ui.rect(0, y - 33, 1010, 1.5f, Ui.RULE);
+    }
+
+    private int number(int value, int min, int y, boolean tens) {
+        int delta = 0;
+        if (tens && button("−10", 14, y, 92, false)) delta = -10;
+        if (button("−1", 126, y, 90, false)) delta = -1;
+        ui.title(String.valueOf(value), 239, y, 120, 21, GOLD_COLOR);
+        if (button("+1", 352, y, 90, false)) delta = 1;
+        if (tens && button("+10", 464, y, 92, false)) delta = 10;
+        return (int) Math.max(min, Math.min(Integer.MAX_VALUE, (long) value + delta));
+    }
+
+    private boolean option(int y, String left, String right, boolean second) {
+        if (button(left, 97, y, 216, !second)) return false;
+        if (button(right, 378, y, 216, second)) return true;
+        return second;
+    }
+
+    private void settings() {
+        setting("每日单词数", 167);
+        setting("每回合单词数", 100);
+        setting("怪物联动", 33);
+        setting("学习顺序", -34);
+        setting("每日指标", -101);
+        setting("达标后", -168);
+        int daily = number(data.target, 0, 167, true);
+        int perTurn = number(data.perTurn, 1, 100, false);
+        boolean monsters = option(33, "固定词量", "乘以存活怪物数", data.byMonsters);
+        boolean fresh = option(-34, "复习优先", "新学优先", data.newFirst);
+        boolean newOnly = option(-101, "新学 + 复习", "仅新学", data.newOnly);
+        boolean stop = option(-168, "继续背词", "停止背词", data.stopAtGoal);
+        if (daily != data.target || perTurn != data.perTurn || monsters != data.byMonsters
+                || fresh != data.newFirst || newOnly != data.newOnly || stop != data.stopAtGoal) {
+            data.target = daily;
+            data.perTurn = perTurn;
+            data.byMonsters = monsters;
+            data.newFirst = fresh;
+            data.newOnly = newOnly;
+            data.stopAtGoal = stop;
+            mod.save();
+        }
+        if (danger("清空背词数据", 0, -263)) confirm = Confirm.CLEAR;
+    }
+
+    private boolean danger(String text, float x, float y) {
+        boolean hover = ui.over(x, y, 205, 48);
+        if (hover) ui.rect(x, y, 205, 44, HIGHLIGHT);
+        ui.title(text, x, y, 196, 18, hover ? GOLD_COLOR : Ui.GRADES[2]);
+        return hit(x, y, 205, 48);
+    }
+
+    private void confirmation() {
+        boolean clear = confirm == Confirm.CLEAR;
+        ui.title(clear ? "清空背词数据" : focus, 0, 98, 1000, 29, GOLD_COLOR);
+        ui.label(clear ? "删除已选、已学和统计，保留词书与设置。" : "移出记忆后需重新选词，保留历史统计。",
+                0, 0, 980, 21, CREAM_COLOR);
+        if (button("取消", -165, -116, 205, false)) confirm = null;
+        if (danger(clear ? "确认清空" : "移出记忆", 165, -116)) {
+            if (clear) {
+                study.clear();
+                filter = 0;
+            } else study.forget(focus);
+            confirm = null;
+            details = null;
+            changed();
+        }
     }
 
     private void toggle(float x, float y, boolean on) {
@@ -280,8 +356,9 @@ final class VocabularyPanel extends ModPanel {
         for (int i = 0; i < count; i++) {
             ui.label(details.get(start + i), 0, -20 + ((count - 1) / 2f - i) * 45, 1030, 21, CREAM_COLOR);
         }
-        if (detailPage > 0 && button("上一页", -350, -282, 170, false)) detailPage--;
-        if (detailPage < last && button("下一页", 350, -282, 170, false)) detailPage++;
+        if (tab == Tab.LEARNED) memoryActions(-455, 455);
+        if (detailPage > 0 && button("上一页", -225, -282, 170, false)) detailPage--;
+        if (detailPage < last && button("下一页", 225, -282, 170, false)) detailPage++;
         if (button("返回", 0, -282, 180, false)) details = null;
     }
 
@@ -313,7 +390,8 @@ final class VocabularyPanel extends ModPanel {
                 }
             }
         } else {
-            ui.title("最近学习", -469, 159, 232, 20, GOLD_COLOR);
+            ui.label("记忆进度", -519, 159, 143, 16, Ui.MUTED);
+            ui.title("最近学习", -260, 159, 225, 20, GOLD_COLOR);
             ui.label("下次复习", 41, 159, 173, 17, Ui.MUTED);
         }
         String search = query.isEmpty() && !searching ? "搜索" : query + (searching ? "|" : "");
@@ -328,6 +406,7 @@ final class VocabularyPanel extends ModPanel {
         }
         ui.rect(183, -53, 2, 345, Ui.RULE);
         if (rows.isEmpty()) ui.label("暂无单词", -215, -42, 340, 20, Ui.MUTED);
+        double now = pick ? 0 : day + Memory.dayFraction();
         for (int i = 0; i < ROWS && page * ROWS + i < rows.size(); i++) {
             String word = rows.get(page * ROWS + i);
             int y = 89 - 55 * i;
@@ -336,19 +415,25 @@ final class VocabularyPanel extends ModPanel {
             if (hover && ui.sb == null) focus = word;
             if (hover || word.equals(focus)) ui.rect(-220, y, 730, 51, HIGHLIGHT);
             ui.rect(-220, y - 27, 727, 1.4f, Ui.RULE);
-            if (pick) toggle(-548, y, m != null || data.selected.contains(word));
-            else ui.label(m.mastered ? "熟知" : m.firstAnswer.text, -521, y, 113, 16,
-                    m.mastered ? BLUE_TEXT_COLOR : Ui.GRADES[m.firstAnswer.ordinal()]);
-            ui.label(word, -260, y, 380, 19, CREAM_COLOR);
-            String status = pick ? m != null ? "已学" : data.selected.contains(word) ? "已选" : ""
-                    : m.mastered ? "—" : m.dueDay <= day ? "今天" : date(m.dueDay);
-            ui.label(status, 48, y, 165, 16, Ui.MUTED);
-            if (hit(-220, y, 730, 53)) {
-                if (pick && m == null) {
-                    if (!data.selected.remove(word)) data.selected.add(word);
+            if (pick) {
+                toggle(-548, y, data.selected.contains(word));
+                if (hit(-548, y, 62, 52)) {
+                    study.toggle(word);
                     changed();
                     return;
                 }
+            } else {
+                int progress = (int) Math.ceil(m.progress(now) * 100);
+                Color color = m.mastered ? GOLD_COLOR : Ui.GRADES[progress > 60 ? 0 : progress > 25 ? 1 : 2];
+                ui.label(progress + "%", -519, y, 118, 17, color);
+            }
+            ui.label(word, -260, y, 380, 19, CREAM_COLOR);
+            String status;
+            if (!pick) status = m.mastered ? "熟知" : m.dueDay <= day ? "今天" : date(m.dueDay);
+            else if (data.selected.contains(word)) status = m == null ? "已选" : "待复习";
+            else status = m == null ? "" : "已学";
+            ui.label(status, 48, y, 165, 16, Ui.MUTED);
+            if (hit(-220, y, 730, 53)) {
                 focus = word;
                 openWord();
                 return;
@@ -367,21 +452,28 @@ final class VocabularyPanel extends ModPanel {
                 if (button("顺选", -218, -284, 100, false)) choose(false);
                 if (button("随机", -100, -284, 100, false)) choose(true);
             }
-            ui.label("今日待选 " + Math.max(0, slots - data.selected.size()) + " / " + slots,
+            ui.label("今日待选 " + toSelect + " / " + slots,
                     98, -284, 253, 17, Ui.MUTED);
             if (button("粘贴优先词  Ctrl+V", 405, -284, 326, false)) paste();
         } else if (focus != null) {
             Memory m = data.learned.get(focus);
             ui.label("初学 " + date(m.firstDay) + "    已学 " + m.reviewDays + " 天", -38, -284, 413, 16, Ui.MUTED);
-            if (button(m.mastered ? "恢复复习" : "标记熟知", 385, -284, 240, false)) {
-                m.mastered = !m.mastered;
-                mod.save();
-            }
+            memoryActions(277, 493);
         }
     }
 
+    private void memoryActions(int masterX, int removeX) {
+        Memory memory = data.learned.get(focus);
+        if (button(memory.mastered ? "恢复复习" : "标记熟知", masterX, -284, 198, false)) {
+            memory.mastered = !memory.mastered;
+            if (memory.mastered) data.selected.remove(focus);
+            mod.save();
+        }
+        if (danger("移出记忆", removeX, -284)) confirm = Confirm.REMOVE;
+    }
+
     private void choose(boolean random) {
-        study.select(Math.max(0, slots - data.selected.size()), random);
+        study.select(toSelect, random);
         filter = 1;
         mod.save();
         resetList();
