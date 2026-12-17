@@ -12,7 +12,7 @@ import com.megacrit.cardcrawl.helpers.input.InputHelper;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Coordinates are relative to the screen centre, in 1920 x 1080 units. */
+/** Shared drawing and pointer coordinates, in 1920 x 1080 units. */
 final class Ui {
     static final Color MUTED = Color.valueOf("b1bdbeff");
     static final Color SHADOW = Color.valueOf("0a1019bb");
@@ -23,14 +23,20 @@ final class Ui {
     private final Color old = new Color();
     final SpriteBatch sb;
     final float scale, mx, my, originY;
+    private final boolean smoothText;
 
-    Ui(SpriteBatch sb) { this(sb, 0); }
+    Ui(SpriteBatch sb) { this(sb, false); }
 
-    Ui(SpriteBatch sb, float shift) {
+    static Ui panel(SpriteBatch sb) { return new Ui(sb, true); }
+
+    private Ui(SpriteBatch sb, boolean panel) {
         this.sb = sb;
-        scale = Math.min(Settings.WIDTH / 1920f, Settings.HEIGHT / 1080f);
+        float fit = Math.min(Settings.WIDTH / 1920f, Settings.HEIGHT / 1080f);
+        smoothText = panel && fit < 1;
+        scale = smoothText ? Math.min(1, fit * 1.2f) : fit;
+        // Leave room for ModTheSpire's Close button, which is drawn over the panel.
+        originY = Settings.HEIGHT / 2f + (scale - fit) * 360;
         mx = (InputHelper.mX - Settings.WIDTH / 2f) / scale;
-        originY = Settings.HEIGHT / 2f + shift * scale;
         my = (InputHelper.mY - originY) / scale;
     }
 
@@ -60,14 +66,14 @@ final class Ui {
         sb.setColor(Color.WHITE);
     }
 
-    private static BitmapFont font(BitmapFont normal) {
-        if (Settings.language == Settings.GameLanguage.ZHS) return normal;
+    private BitmapFont font(BitmapFont normal) {
+        if (!smoothText && Settings.language == Settings.GameLanguage.ZHS) return normal;
         if (chinese == null) {
             FreeTypeFontGenerator generator = new FreeTypeFontGenerator(
                     Gdx.files.internal("font/zhs/SourceHanSerifSC-Bold.otf"));
             FreeTypeFontGenerator.FreeTypeFontParameter p = new FreeTypeFontGenerator.FreeTypeFontParameter();
             p.incremental = true;
-            p.size = Math.max(16, Math.round(26 * Settings.scale));
+            p.size = Math.max(26, Math.round(26 * Settings.scale));
             p.minFilter = p.magFilter = Texture.TextureFilter.Linear;
             chinese = generator.generateFont(p);
         }

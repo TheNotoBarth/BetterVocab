@@ -6,6 +6,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input.Keys;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.math.Matrix4;
 import com.megacrit.cardcrawl.core.CardCrawlGame;
 import com.megacrit.cardcrawl.helpers.ImageMaster;
 import com.megacrit.cardcrawl.helpers.input.InputHelper;
@@ -17,6 +18,8 @@ final class VocabularyPanel extends ModPanel {
     private enum Tab { PICK, STATS, LEARNED }
     private static final int ROWS = 6;
     private static final Color HIGHLIGHT = Color.valueOf("f2d48823");
+    private static final Color BACKDROP = Color.valueOf("060a10de");
+    private final Matrix4 original = new Matrix4(), frame = new Matrix4();
     private static final String[] FILTERS = {"未选", "已选", "全部"};
     private final Study study;
     private final Study.Data data;
@@ -82,8 +85,18 @@ final class VocabularyPanel extends ModPanel {
 
     @Override
     public void render(SpriteBatch sb) {
+        Ui layout = Ui.panel(sb);
+        sb.setColor(BACKDROP);
+        sb.draw(ImageMaster.WHITE_SQUARE_IMG, 0, 0, WIDTH, HEIGHT);
+        // BaseMod anchors its background at (960 * Settings.scale, OPTION_Y).
+        float ratio = layout.scale / scale;
+        original.set(sb.getTransformMatrix());
+        frame.set(original).translate(WIDTH / 2f, layout.originY, 0)
+                .scale(ratio, ratio, 1).translate(-960 * scale, -OPTION_Y, 0);
+        sb.setTransformMatrix(frame);
         super.renderBg(sb);
-        paint(new Ui(sb, -30));
+        sb.setTransformMatrix(original);
+        paint(layout);
     }
 
     @Override
@@ -101,7 +114,7 @@ final class VocabularyPanel extends ModPanel {
         if (details == null && tab == Tab.PICK && !books && batch == null && InputHelper.isPasteJustPressed()) paste();
         else if (searching && batch == null && !books) type();
         click = InputHelper.justClickedLeft;
-        paint(new Ui(null, -30));
+        paint(Ui.panel(null));
         super.update();
         if (!isUp) {
             day = 0;
@@ -332,7 +345,7 @@ final class VocabularyPanel extends ModPanel {
         if (focus != null && ui.sb != null) {
             if (preview == null || !preview.entry.word.equals(focus)) {
                 Lexicon.Entry entry = study.dictionary.find(focus);
-                preview = new WordCard(entry, data.learned.containsKey(focus) ? "已学" : "单词");
+                preview = new WordCard(entry, data.learned.containsKey(focus) ? "已学" : "单词", ui);
             }
             preview.draw(ui, 385, -55, .835f, true);
         }

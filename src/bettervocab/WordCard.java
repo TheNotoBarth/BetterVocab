@@ -26,10 +26,9 @@ final class WordCard {
     private int choice = -1;
     boolean skipped;
 
-    WordCard(Lexicon.Entry entry, String type) {
+    WordCard(Lexicon.Entry entry, String type, Ui ui) {
         this.entry = entry;
         this.type = type;
-        Ui ui = new Ui(null);
         lines = ui.wrap(entry.meaning, 236, 17, 5);
         phrase = entry.word.length() > 15 ? ui.wrap(entry.word, 218, 18, 4) : null;
     }

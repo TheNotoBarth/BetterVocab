@@ -60,7 +60,7 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
             Memory memory = study.data.learned.get(word);
             String type = memory == null ? "新学" : memory.lastDay == Study.today() ? "巩固" : "复习";
             room = AbstractDungeon.getCurrRoom();
-            card = new WordCard(entry, type);
+            card = new WordCard(entry, type, new Ui(null));
         } catch (RuntimeException failure) {
             failure.printStackTrace();
         }
