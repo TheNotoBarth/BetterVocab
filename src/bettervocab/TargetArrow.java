@@ -6,7 +6,6 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.math.Bezier;
 import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.math.Vector2;
-import com.megacrit.cardcrawl.core.GameCursor;
 import com.megacrit.cardcrawl.helpers.ImageMaster;
 import com.megacrit.cardcrawl.helpers.MathHelper;
 import com.megacrit.cardcrawl.helpers.input.InputHelper;
@@ -17,21 +16,14 @@ final class TargetArrow {
     private final Vector2 tip = new Vector2(InputHelper.mX, InputHelper.mY);
     private final Vector2 start = new Vector2(), bend = new Vector2(), point = new Vector2();
     private final Vector2 previous = new Vector2(), tmp = new Vector2();
-    private boolean visible, wasHidden;
+    private boolean visible;
     private float pulse;
 
-    void show(boolean show) {
-        if (show == visible) return;
-        if (show) wasHidden = GameCursor.hidden;
-        GameCursor.hidden = show || wasHidden;
-        visible = show;
-    }
-
-    void update(boolean outside, boolean hover) {
-        tip.x = MathHelper.mouseLerpSnap(tip.x, InputHelper.mX);
-        tip.y = MathHelper.mouseLerpSnap(tip.y, InputHelper.mY);
+    void update(float x, float y, boolean outside, boolean hover) {
+        tip.x = MathHelper.mouseLerpSnap(tip.x, x);
+        tip.y = MathHelper.mouseLerpSnap(tip.y, y);
         pulse = hover ? Math.min(1, pulse + Gdx.graphics.getDeltaTime()) : 0;
-        show(outside);
+        visible = outside;
     }
 
     void draw(Ui ui, float fromX, float fromY) {

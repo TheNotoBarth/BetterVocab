@@ -5,6 +5,7 @@ import com.badlogic.gdx.graphics.g2d.TextureAtlas.AtlasRegion;
 import com.megacrit.cardcrawl.cards.tempCards.Insight;
 import com.megacrit.cardcrawl.core.Settings;
 import com.megacrit.cardcrawl.helpers.*;
+import com.megacrit.cardcrawl.helpers.input.InputActionSet;
 import java.util.List;
 
 /** Draws only. There is no game card instance, action or card queue item for a word. */
@@ -39,9 +40,9 @@ final class WordCard {
         zoom = MathHelper.cardScaleLerpSnap(zoom, scale);
     }
 
-    void draw(Ui ui, boolean showMeaning) {
+    void draw(Ui ui, int index, boolean showMeaning, boolean focused) {
         float z = zoom;
-        if (showMeaning) ui.region(ImageMaster.CARD_SKILL_BG_SILHOUETTE, x, y, z * 1.04f, AIM);
+        if (focused || showMeaning) ui.region(ImageMaster.CARD_SKILL_BG_SILHOUETTE, x, y, z * 1.04f, AIM);
         ui.region(ImageMaster.CARD_SUPER_SHADOW, x + 9 * z, y - 14 * z, z, Ui.SHADOW);
         ui.region(ImageMaster.CARD_SKILL_BG_BLUE, x, y, z, Color.WHITE);
         AtlasRegion art = CardLibrary.getCard(Insight.ID).portrait;
@@ -50,6 +51,11 @@ final class WordCard {
                 art.packedWidth * ui.scale * z, art.packedHeight * ui.scale * z);
         ui.region(ImageMaster.CARD_FRAME_SKILL_RARE, x, y, z, Color.WHITE);
         ui.region(ImageMaster.CARD_BANNER_RARE, x, y, z, Color.WHITE);
+        if (Settings.SHOW_CARD_HOTKEYS && index < InputActionSet.selectCardActions.length) {
+            float labelY = y + (focused || showMeaning ? 236 : 227) * z;
+            ui.title(InputActionSet.selectCardActions[index].getKeyString(), x, labelY, 230 * z,
+                    23 * z, focused ? Settings.GOLD_COLOR : Settings.CREAM_COLOR);
+        }
         String title = phrase == null ? entry.word : entry.word.contains(" ") ? "短语" : "单词";
         ui.text(FontHelper.cardTitleFont, title, x, y + 175 * z, 244 * z, 23 * z, Color.WHITE, true);
         if (phrase != null) {

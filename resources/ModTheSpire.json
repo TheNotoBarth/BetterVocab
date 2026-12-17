@@ -2,7 +2,7 @@
   "modid": "BetterVocab",
   "name": "更好的背词mod",
   "author_list": ["Noto"],
-  "description": "回合开始时背单词。按住看释义，拖动箭头评分。可调每回合词量、学习顺序和每日指标。",
+  "description": "发牌前背单词。按住看释义，瞄准看复习间隔。支持原版选牌快捷键和单卡直接评分。",
   "version": "0.1.4",
   "sts_version": "12-18-2022",
   "mts_version": "3.30.0",
