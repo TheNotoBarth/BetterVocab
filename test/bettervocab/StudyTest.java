@@ -10,6 +10,25 @@ public final class StudyTest {
         return words.isEmpty() ? null : words.get(0);
     }
 
+    private static void previews(Lexicon dictionary, int day) {
+        int difficulty = dictionary.difficulty("apple");
+        for (Memory.Answer choice : Memory.Answer.values()) {
+            Memory m = new Memory();
+            int first = m.previewDays(day, choice, difficulty);
+            assert m.reviewDays == 0 && m.dueDay == 0 && m.firstAnswer == null;
+            m.record(day, choice, difficulty, 1);
+            assert m.dueDay == day + first;
+            for (Memory.Answer retry : Memory.Answer.values())
+                assert m.previewDays(day, retry, difficulty) == first;
+            double life = m.halfLife;
+            int level = m.difficulty, next = m.dueDay + 3;
+            int later = m.previewDays(next, choice, difficulty);
+            assert m.halfLife == life && m.difficulty == level && m.dueDay == day + first;
+            m.record(next, choice, difficulty, 2);
+            assert m.dueDay == next + later;
+        }
+    }
+
     private static void progress(Lexicon dictionary, int day, ProgressFile file) throws Exception {
         Study s = new Study(dictionary, new Study.Data());
         s.data.book = Lexicon.Book.MANUAL;
@@ -163,6 +182,7 @@ public final class StudyTest {
             }
             assert s.pending(d) == 0;
         }
+        previews(dict, day);
         progress(dict, day, file);
         plans(dict, day, file);
         System.out.println("通过：真实词典、逐行短语、选词、多卡、每日指标、学习顺序、移出及清空、换书、重启、日内与跨日调度、统计。"
