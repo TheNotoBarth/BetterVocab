@@ -7,6 +7,7 @@ import com.evacipated.cardcrawl.modthespire.lib.*;
 import com.megacrit.cardcrawl.characters.AbstractPlayer;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
 import com.megacrit.cardcrawl.helpers.RelicLibrary;
+import com.megacrit.cardcrawl.monsters.AbstractMonster;
 import com.megacrit.cardcrawl.rooms.AbstractRoom;
 import java.io.IOException;
 import java.nio.file.Paths;
@@ -17,7 +18,7 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
     private static BetterVocab instance;
     private Study study;
     private ProgressFile file;
-    private WordCard card;
+    private WordPrompt prompt;
     private AbstractRoom room;
     boolean saveFailed;
 
@@ -32,7 +33,7 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
             file = new ProgressFile(Paths.get(SpireConfig.makeFilePath("BetterVocab", "study", "json")));
             study = new Study(new Lexicon(), file.load());
             BaseMod.registerModBadge(RelicLibrary.getRelic("Enchiridion").img, "更好的背词mod",
-                    "Noto", "每回合一词", new VocabularyPanel(study, this));
+                    "Noto", "回合背词", new VocabularyPanel(study, this));
         } catch (IOException | RuntimeException failure) {
             failure.printStackTrace();
             study = null;
@@ -51,24 +52,28 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
 
     @Override
     public void receiveOnPlayerTurnStartPostDraw() {
-        if (study == null || !study.data.enabled || card != null) return;
-        String word = study.next(Study.today());
-        if (word == null) return;
+        if (study == null || !study.data.enabled || prompt != null) return;
+        AbstractRoom current = AbstractDungeon.getCurrRoom();
+        int monsters = 0;
+        if (current.monsters != null) {
+            for (AbstractMonster monster : current.monsters.monsters) {
+                if (!monster.isDeadOrEscaped() && !monster.halfDead && !monster.isDying
+                        && !monster.isEscaping && !monster.escaped && monster.currentHealth > 0) monsters++;
+            }
+        }
         try {
-            Lexicon.Entry entry = study.dictionary.find(word);
-            if (entry == null) return;
-            Memory memory = study.data.learned.get(word);
-            String type = memory == null ? "新学" : memory.lastDay == Study.today() ? "巩固" : "复习";
-            room = AbstractDungeon.getCurrRoom();
-            card = new WordCard(entry, type, new Ui(null));
+            WordPrompt turn = new WordPrompt(study, Study.today(), monsters);
+            if (turn.cards.isEmpty()) return;
+            room = current;
+            prompt = turn;
         } catch (RuntimeException failure) {
             failure.printStackTrace();
         }
     }
 
     private void close() {
-        if (card != null) card.cancelAim();
-        card = null;
+        if (prompt != null) prompt.cancelAim();
+        prompt = null;
         room = null;
     }
 
@@ -76,7 +81,7 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
     public void receivePostBattle(AbstractRoom ended) { close(); }
 
     private boolean visible() {
-        if (card == null) return false;
+        if (prompt == null) return false;
         if (AbstractDungeon.currMapNode == null || room == null || room != AbstractDungeon.getCurrRoom()
                 || room.phase != AbstractRoom.RoomPhase.COMBAT || room.isBattleOver
                 || AbstractDungeon.player == null || AbstractDungeon.player.currentHealth <= 0) {
@@ -84,7 +89,7 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
             return false;
         }
         if (AbstractDungeon.isScreenUp) {
-            card.cancelAim();
+            prompt.cancelAim();
             return false;
         }
         return true;
@@ -92,18 +97,12 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
 
     @Override
     public void receivePostRender(SpriteBatch sb) {
-        if (visible()) card.render(new Ui(sb));
+        if (visible()) prompt.render(new Ui(sb));
     }
 
     private void update() {
-        Memory.Answer answer = card.update(new Ui(null));
-        if (answer != null) {
-            study.answer(card.entry.word, answer, Study.today(), (System.nanoTime() - card.opened) / 1_000_000);
-            close();
-            save();
-        } else if (card.skipped) {
-            close();
-        }
+        if (prompt.update(new Ui(null))) save();
+        if (prompt.cards.isEmpty()) close();
     }
 
     // Keep game input bookkeeping running. Pause only the dungeon while the prompt is visible,

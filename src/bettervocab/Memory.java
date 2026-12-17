@@ -12,11 +12,23 @@ final class Memory {
 
     int firstDay, lastDay, dueDay, difficulty, reviewDays, retryAt;
     double halfLife;
+    double startFraction;
     boolean mastered;
     Answer firstAnswer;
 
     double recall(int day) {
         return pow(0.5, max(0, day - lastDay) / halfLife);
+    }
+
+    static double dayFraction() {
+        return java.time.LocalTime.now().toNanoOfDay() / 86_400_000_000_000.0;
+    }
+
+    // Fraction of the scheduled interval remaining until the local due date.
+    double progress(double now) {
+        if (mastered) return 1;
+        if (now >= dueDay) return 0;
+        return min(1, (dueDay - now) / (dueDay - lastDay - startFraction));
     }
 
     // MaiMemo DHP parameters (Ye, Su & Cao, KDD 2022). See licenses/SSP-MMC.txt.
@@ -59,6 +71,7 @@ final class Memory {
         dueDay = day + gap;
         firstAnswer = answer;
         lastDay = day;
+        startFraction = dayFraction();
         reviewDays++;
     }
 

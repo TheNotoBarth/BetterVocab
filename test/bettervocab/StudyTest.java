@@ -5,11 +5,83 @@ import java.util.*;
 import static bettervocab.Memory.Answer.*;
 
 public final class StudyTest {
+    private static String next(Study study, int day) {
+        List<String> words = study.turn(day, 1);
+        return words.isEmpty() ? null : words.get(0);
+    }
+
+    private static void plans(Lexicon dictionary, int day, ProgressFile file) throws Exception {
+        Study s = new Study(dictionary, new Study.Data());
+        Study.Data data = s.data;
+        data.book = Lexicon.Book.MANUAL;
+        data.selected.addAll(Arrays.asList("book", "apple", "ice cream", "take off", "ruler"));
+        s.answer("book", FORGOT, day - 1, 1400);
+        data.perTurn = 2;
+        data.target = 3;
+        assert s.turn(day, 4).equals(Arrays.asList("book", "apple"));
+        data.byMonsters = true;
+        assert s.turn(day, 0).isEmpty();
+        assert s.turn(day, 3).equals(Arrays.asList("book", "apple", "ice cream"));
+        assert s.newSlots(day) == 2 && s.pending(day) == 3;
+        data.newFirst = true;
+        assert s.turn(day, 3).equals(Arrays.asList("apple", "ice cream", "take off"));
+        assert s.newSlots(day) == 3;
+        Memory book = data.learned.get("book");
+        assert book.progress(day) == 0;
+        assert book.progress(day - 1 + book.startFraction) > .99;
+        data.newOnly = true;
+        data.newFirst = false;
+        assert s.pending(day) == 4 && s.newSlots(day) == 3;
+        assert s.turn(day, 3).equals(Arrays.asList("book", "apple", "ice cream", "take off"));
+        s.answer("ice cream", KNOWN, day, 900);
+        s.answer("book", KNOWN, day, 400);
+        assert s.completed(day) == 1 && data.selected.size() == 3;
+        s.answer("apple", FORGOT, day, 300);
+        assert s.turn(day, 5).equals(Collections.singletonList("take off"));
+        s.answer("take off", KNOWN, day, 310);
+        assert s.turn(day, 5).isEmpty() && s.pending(day) == 0;
+        data.stopAtGoal = false;
+        assert s.turn(day, 2).equals(Arrays.asList("ruler", "apple"));
+        s.toggle("apple");
+        assert s.turn(day, 2).equals(Arrays.asList("apple", "ruler"));
+        s.toggle("apple");
+        assert data.learned.get("apple").retryAt > 0;
+        s.forget("apple");
+        data.book = Lexicon.Book.CET4;
+        assert !s.turn(day, 3).contains("apple");
+        s.toggle("apple");
+        assert next(s, day).equals("apple");
+        s.answer("apple", KNOWN, day, 410);
+        assert s.stats(day).total() == 4 && s.completed(day) == 3;
+        data.target = 0;
+        assert s.turn(day, 3).isEmpty();
+        data.newFirst = true;
+        data.target = 1;
+        s.answer("time", FORGOT, day, 450);
+        assert data.learned.get("time").dueDay == day + 1;
+        assert next(s, day + 1).equals("ruler");
+        s.answer("ruler", KNOWN, day + 1, 200);
+        assert next(s, day + 1).equals("time");
+        file.save(data);
+        Study loaded = new Study(dictionary, file.load());
+        assert loaded.data.perTurn == 2 && loaded.data.byMonsters && loaded.data.newFirst
+                && loaded.data.newOnly && !loaded.data.stopAtGoal;
+        loaded.clear();
+        file.save(loaded.data);
+        Study.Data cleared = file.load();
+        assert cleared.learned.isEmpty() && cleared.history.isEmpty() && cleared.selected.isEmpty()
+                && cleared.removed.isEmpty() && cleared.perTurn == 2;
+    }
+
     public static void main(String[] args) throws Exception {
         long start = System.currentTimeMillis();
         Lexicon dict = new Lexicon();
         ProgressFile file = new ProgressFile(Paths.get(args[0], "跨日学习记录.json"));
+        java.nio.file.Files.write(Paths.get(args[0], "跨日学习记录.json"),
+                "{\"target\":50,\"book\":\"CET4\",\"learned\":{},\"selected\":[],\"history\":{}}"
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         Study s = new Study(dict, file.load());
+        assert s.data.stopAtGoal && s.data.perTurn == 1 && !s.data.byMonsters && s.data.removed.isEmpty();
         int day = 20700;
         Study.Batch batch = s.preview("\uFEFFtake off\r\n Apple \nTAKE    OFF\n\r\nin spite of\n"
                 + "a piece of cake\nice cream\rlook up\nbook\nruler\nzzzxxyy-unknown\nbook ruler");
@@ -20,14 +92,14 @@ public final class StudyTest {
         assert dict.find("ice cream").meaning.contains("冰淇淋");
         s.data.selected.addAll(batch.accepted);
         s.data.book = Lexicon.Book.MANUAL;
-        assert s.next(day).equals("take off");
-        s.answer(s.next(day), FORGOT, day, 3200);
-        s.answer(s.next(day), FUZZY, day, 1200);
-        s.answer(s.next(day), KNOWN, day, 800);
-        assert s.next(day).equals("take off");
+        assert next(s, day).equals("take off");
+        s.answer(next(s, day), FORGOT, day, 3200);
+        s.answer(next(s, day), FUZZY, day, 1200);
+        s.answer(next(s, day), KNOWN, day, 800);
+        assert next(s, day).equals("take off");
         file.save(s.data);
         s = new Study(dict, file.load());
-        assert s.next(day).equals("take off");
+        assert next(s, day).equals("take off");
         Memory lapse = s.data.learned.get("take off");
         double stored = lapse.halfLife;
         s.answer("take off", KNOWN, day, 2100);
@@ -35,15 +107,15 @@ public final class StudyTest {
         assert s.preview("TAKE OFF\nbook").duplicates == 2;
         assert s.stats(day).total() == 3 && s.stats(day).millis == 7300;
         assert s.stats(day).forgot == 1 && s.stats(day).known == 1;
-        for (int i = 0; i < 3; i++) s.answer(s.next(day), KNOWN, day, 500);
-        assert s.next(day).equals("apple");
-        while (s.next(day) != null) s.answer(s.next(day), KNOWN, day, 500);
+        for (int i = 0; i < 3; i++) s.answer(next(s, day), KNOWN, day, 500);
+        assert next(s, day).equals("apple");
+        while (next(s, day) != null) s.answer(next(s, day), KNOWN, day, 500);
         assert s.stats(day).total() == 8 && s.stats(day).shown == 10;
         assert s.pending(day) == 0;
         s.data.book = Lexicon.Book.CET4;
         s.data.target = 8;
-        assert s.next(day) == null;
-        assert s.next(day + 1).equals("take off");
+        assert next(s, day) == null;
+        assert next(s, day + 1).equals("take off");
         s.answer("take off", KNOWN, day + 1, 1000);
         assert lapse.reviewDays == 2 && lapse.dueDay > day + 1;
         assert s.stats(day + 1).fresh == 0 && s.stats(day).total() == 8;
@@ -63,7 +135,7 @@ public final class StudyTest {
             if (d % 7 == 0) continue;
             if (d == day + 21) s.data.book = Lexicon.Book.IELTS;
             String word;
-            while ((word = s.next(d)) != null) {
+            while ((word = next(s, d)) != null) {
                 Memory m = s.data.learned.get(word);
                 if (m != null) assert m.dueDay <= d || (m.lastDay == d && m.retryAt > 0);
                 int r = rng.nextInt(10);
@@ -73,7 +145,8 @@ public final class StudyTest {
             }
             assert s.pending(d) == 0;
         }
-        System.out.println("通过：真实词典、逐行短语、优先队列、换书、重启、日内与跨日调度、统计。"
+        plans(dict, day, file);
+        System.out.println("通过：真实词典、逐行短语、选词、多卡、每日指标、学习顺序、移出及清空、换书、重启、日内与跨日调度、统计。"
                 + answered + " 次模拟反馈，" + (System.currentTimeMillis() - start) + " ms");
     }
 }

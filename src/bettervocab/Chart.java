@@ -31,7 +31,7 @@ final class Chart {
         for (int i = 0; i < COUNT; i++) {
             int day = first + i;
             days[i] = study.stats(day);
-            pending[i] = day < today ? 0 : day == today ? study.pending(day) : study.due(day, false);
+            pending[i] = day < today ? 0 : day == today ? study.pending(day) : study.due(day);
             max = Math.max(max, days[i].total() + pending[i]);
         }
         int step = max <= 10 ? 1 : max <= 100 ? 10 : 50;

@@ -16,8 +16,13 @@ final class Study {
         boolean enabled = true;
         Book book = Book.CET4;
         int target = 50;
+        int perTurn = 1;
+        boolean byMonsters, newFirst, newOnly;
+        boolean stopAtGoal = true;
         Set<String> selected = new LinkedHashSet<>();
         Map<String, Memory> learned = new LinkedHashMap<>();
+        // Don't auto-pick a removed word again. Keep only its last date for today's count.
+        Map<String, Integer> removed = new HashMap<>();
         Map<Integer, Day> history = new TreeMap<>();
     }
 
@@ -73,72 +78,147 @@ final class Study {
         return added;
     }
 
-    String next(int day) {
-        if (!data.enabled) return null;
-        Day today = stats(day);
-        String retry = null, review = null;
-        int earliest = Integer.MAX_VALUE;
-        double lowest = Double.POSITIVE_INFINITY;
-        for (Map.Entry<String, Memory> item : data.learned.entrySet()) {
-            Memory m = item.getValue();
-            if (m.mastered) continue;
-            if (m.lastDay == day) {
-                if (m.retryAt > 0 && m.retryAt < earliest) {
-                    retry = item.getKey();
-                    earliest = m.retryAt;
-                }
-            } else if (m.dueDay <= day) {
-                double p = m.recall(day);
-                if (p < lowest) {
-                    review = item.getKey();
-                    lowest = p;
-                }
-            }
-        }
-        if (earliest <= today.shown) return retry;
-        if (review != null) return review;
-        if (today.total() < data.target) {
-            if (!data.selected.isEmpty()) return data.selected.iterator().next();
-            for (String word : dictionary.words(data.book)) {
-                if (!data.learned.containsKey(word)) return word;
-            }
-        }
-        // With no other words available, the next player turn is the next practice opportunity.
-        return retry;
+    void toggle(String word) {
+        if (!data.selected.remove(word)) data.selected.add(word);
     }
 
-    int due(int day, boolean includeOverdue) {
+    void forget(String word) {
+        Memory old = data.learned.remove(word);
+        data.selected.remove(word);
+        if (old != null) data.removed.put(word, old.lastDay);
+    }
+
+    void clear() {
+        data.learned.clear();
+        data.selected.clear();
+        data.removed.clear();
+        data.history.clear();
+    }
+
+    int completed(int day) {
+        Day d = stats(day);
+        return data.newOnly ? d.fresh : d.total();
+    }
+
+    boolean finished(int day) {
+        return data.stopAtGoal && data.target > 0 && completed(day) >= data.target;
+    }
+
+    int selectedNew(int day) {
+        int count = 0;
+        for (String word : data.selected) {
+            if (!data.learned.containsKey(word) && !Objects.equals(data.removed.get(word), day)) count++;
+        }
+        return count;
+    }
+
+    List<String> turn(int day, int monsters) {
+        if (!data.enabled || finished(day)) return Collections.emptyList();
+        long count = Math.max(1, data.perTurn) * (data.byMonsters ? (long) monsters : 1L);
+        if (count <= 0) return Collections.emptyList();
+        return new Plan(day, (int) Math.min(Integer.MAX_VALUE, count), false).words;
+    }
+
+    // Reserve distinct words without consuming the queue. Only a submitted rating changes memory.
+    private final class Plan {
+        final List<String> words = new ArrayList<>();
+        final int limit;
+        int left;
+
+        Plan(int day, int limit, boolean forecast) {
+            this.limit = limit;
+            left = data.target > 0 && (forecast || data.stopAtGoal)
+                    ? Math.max(0, data.target - completed(day)) : Integer.MAX_VALUE;
+            if (full()) return;
+            List<String> reviews = new ArrayList<>(), retries = new ArrayList<>();
+            int shown = stats(day).shown;
+            for (String word : data.selected) {
+                Memory m = data.learned.get(word);
+                boolean repeated = m == null ? Objects.equals(data.removed.get(word), day) : m.lastDay == day;
+                if (!forecast && repeated) {
+                    words.add(word);
+                    if (full()) return;
+                }
+            }
+            data.learned.forEach((word, m) -> {
+                if (m.mastered || data.selected.contains(word)) return;
+                if (m.lastDay == day) {
+                    if (!forecast && m.retryAt > 0) retries.add(word);
+                } else if (m.dueDay <= day) reviews.add(word);
+            });
+            retries.sort(Comparator.comparingInt(w -> data.learned.get(w).retryAt));
+            reviews.sort(Comparator.comparingDouble(w -> data.learned.get(w).recall(day)));
+            int i = 0;
+            while (!full() && i < retries.size() && data.learned.get(retries.get(i)).retryAt <= shown)
+                words.add(retries.get(i++));
+            // After the daily target, serve overdue reviews before extra book words.
+            boolean freshFirst = data.newFirst && completed(day) < data.target;
+            if (freshFirst) addNew(day);
+            for (String word : data.selected) {
+                if (full()) return;
+                Memory m = data.learned.get(word);
+                if (m != null && m.lastDay != day) add(word, !data.newOnly);
+            }
+            for (String word : reviews) {
+                if (full()) return;
+                add(word, !data.newOnly);
+            }
+            if (!freshFirst) addNew(day);
+            while (!full() && i < retries.size()) words.add(retries.get(i++));
+        }
+
+        private boolean full() { return words.size() >= limit || left <= 0; }
+
+        private void add(String word, boolean counted) {
+            words.add(word);
+            if (counted) left--;
+        }
+
+        private void addNew(int day) {
+            if (data.target == 0) return;
+            for (String word : data.selected) {
+                if (full()) return;
+                if (!data.learned.containsKey(word) && !Objects.equals(data.removed.get(word), day)) add(word, true);
+            }
+            for (String word : dictionary.words(data.book)) {
+                if (full()) return;
+                if (isNew(word) && !data.removed.containsKey(word)) add(word, true);
+            }
+        }
+    }
+
+    int due(int day) {
         int count = 0;
         for (Memory m : data.learned.values()) {
-            if (!m.mastered && (m.dueDay == day || includeOverdue && m.dueDay < day)) count++;
+            if (!m.mastered && m.dueDay == day) count++;
         }
         return count;
     }
 
     int newSlots(int day) {
-        return Math.max(0, data.target - stats(day).total() - due(day, true));
+        int reviews = 0;
+        if (!data.newOnly && !data.newFirst) {
+            for (Map.Entry<String, Memory> entry : data.learned.entrySet()) {
+                Memory m = entry.getValue();
+                if (m.lastDay != day && (data.selected.contains(entry.getKey())
+                        || !m.mastered && m.dueDay <= day)) reviews++;
+            }
+        }
+        return Math.max(0, data.target - completed(day) - reviews);
     }
 
     int pending(int day) {
-        // A same-day retry is already represented by its first rating in the chart.
-        int remaining = due(day, true);
-        int slots = newSlots(day);
-        int count = data.selected.size();
-        if (count < slots) {
-            for (String word : dictionary.words(data.book)) {
-                if (isNew(word) && ++count >= slots) break;
-            }
-        }
-        return remaining + Math.min(count, slots);
+        return new Plan(day, Integer.MAX_VALUE, true).words.size();
     }
 
     void answer(String word, Answer answer, int day, long millis) {
         Day today = data.history.computeIfAbsent(day, n -> new Day());
         Memory m = data.learned.computeIfAbsent(word, w -> new Memory());
+        Integer removedDay = data.removed.remove(word);
         data.selected.remove(word);
         today.shown++;
         today.millis += millis;
-        if (m.reviewDays == 0 || m.lastDay != day) {
+        if ((m.reviewDays == 0 || m.lastDay != day) && !Objects.equals(removedDay, day)) {
             if (m.reviewDays == 0) today.fresh++;
             switch (answer) {
                 case KNOWN: today.known++; break;
