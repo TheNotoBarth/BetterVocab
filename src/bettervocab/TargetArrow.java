@@ -13,7 +13,7 @@ import com.megacrit.cardcrawl.helpers.input.InputHelper;
 
 /** A local targeting cursor. Never enters the player's card or monster targeting state. */
 final class TargetArrow {
-    private static final Color LOCKED = new Color(1, .2f, .3f, 1);
+    private static final Color HOVER = new Color(1, .2f, .3f, 1);
     private final Vector2 tip = new Vector2(InputHelper.mX, InputHelper.mY);
     private final Vector2 start = new Vector2(), bend = new Vector2(), point = new Vector2();
     private final Vector2 previous = new Vector2(), tmp = new Vector2();
@@ -27,22 +27,21 @@ final class TargetArrow {
         visible = show;
     }
 
-    void update(boolean outside, boolean locked, float x, float y) {
-        tip.x = MathHelper.mouseLerpSnap(tip.x, x);
-        tip.y = MathHelper.mouseLerpSnap(tip.y, y);
-        pulse = locked ? Math.min(1, pulse + Gdx.graphics.getDeltaTime()) : 0;
+    void update(boolean outside, boolean hover) {
+        tip.x = MathHelper.mouseLerpSnap(tip.x, InputHelper.mX);
+        tip.y = MathHelper.mouseLerpSnap(tip.y, InputHelper.mY);
+        pulse = hover ? Math.min(1, pulse + Gdx.graphics.getDeltaTime()) : 0;
         show(outside);
     }
 
-    void draw(Ui ui, float fromY) {
+    void draw(Ui ui, float fromX, float fromY) {
         if (!visible) return;
-        start.set(ui.x(0), ui.y(fromY));
+        start.set(ui.x(fromX), ui.y(fromY));
         float dx = tip.x - start.x, dy = tip.y - start.y;
         // A straight downward drag must keep its tangent pointing at the middle choice.
         float side = Math.min(1, Math.abs(dx) / (320 * ui.scale));
-        float curve = pulse > 0 ? .18f : .68f;
-        bend.set(start.x - dx * .25f, tip.y + dy * (side * curve - .5f));
-        ui.sb.setColor(pulse > 0 ? LOCKED : Color.WHITE);
+        bend.set(start.x - dx * .25f, tip.y + dy * (side * .38f - .5f));
+        ui.sb.setColor(pulse > 0 ? HOVER : Color.WHITE);
         previous.set(start);
         float angle = tmp.set(bend).sub(start).angle() - 90;
         float reach = start.dst(tip) / ui.scale;

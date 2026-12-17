@@ -22,7 +22,7 @@ final class WordCard {
     final long opened = System.nanoTime();
     private final String type;
     private final List<String> lines, phrase;
-    private float y = -28, zoom = .74f;
+    private float x, y = -28, zoom = .74f;
     private TargetArrow arrow;
     private int choice = -1;
     boolean skipped;
@@ -46,7 +46,7 @@ final class WordCard {
             skipped = true;
             return null;
         }
-        boolean over = ui.over(0, y, 296 * zoom, 412 * zoom);
+        boolean over = ui.over(x, y, 296 * zoom, 412 * zoom);
         if (arrow == null && over && InputHelper.justClickedLeft) {
             arrow = new TargetArrow();
             CardCrawlGame.sound.play("UI_CLICK_2");
@@ -59,14 +59,7 @@ final class WordCard {
             }
             if (target >= 0 && target != choice) CardCrawlGame.sound.play("UI_HOVER");
             choice = target;
-            // Land on the near edge of the selected plate, leaving its text readable.
-            float ax = ui.mx, ay = ui.my;
-            if (choice >= 0) {
-                float center = (choice - 1) * STEP;
-                ax = center * .74f + (ui.mx - center) * .12f;
-                ay = BUTTON_Y + (choice == 1 ? 64 : 32) + (ui.my - BUTTON_Y) * .22f;
-            }
-            arrow.update(!over, choice >= 0, ui.x(ax), ui.y(ay));
+            arrow.update(!over, choice >= 0);
             if (InputHelper.justReleasedClickLeft || !InputHelper.isMouseDown) {
                 cancelAim();
                 if (target >= 0 && InputHelper.justReleasedClickLeft) {
@@ -75,7 +68,10 @@ final class WordCard {
                 }
             }
         }
-        y = MathHelper.cardLerpSnap(y * ui.scale, 0) / ui.scale;
+        float offsetX = choice < 0 ? 0 : (choice - 1) * 15;
+        float offsetY = choice < 0 ? 0 : choice == 1 ? -17 : -11;
+        x = MathHelper.cardLerpSnap(x * ui.scale, offsetX * ui.scale) / ui.scale;
+        y = MathHelper.cardLerpSnap(y * ui.scale, offsetY * ui.scale) / ui.scale;
         zoom = MathHelper.cardScaleLerpSnap(zoom, arrow != null ? 1.12f : over ? 1.09f : 1.01f);
         return null;
     }
@@ -83,7 +79,7 @@ final class WordCard {
     void render(Ui ui) {
         ui.rect(0, 0, Settings.WIDTH / ui.scale, Settings.HEIGHT / ui.scale, VEIL);
         if (arrow != null) {
-            ui.region(ImageMaster.CARD_SKILL_BG_SILHOUETTE, 0, y, zoom * 1.04f, AIM);
+            ui.region(ImageMaster.CARD_SKILL_BG_SILHOUETTE, x, y, zoom * 1.04f, AIM);
             for (int i = 0; i < 3; i++) {
                 float bx = (i - 1) * STEP;
                 boolean active = i == choice;
@@ -91,16 +87,16 @@ final class WordCard {
                         active ? 111 : 100, active ? Ui.GRADES[i] : EDGE);
                 ui.image(ImageMaster.REWARD_SCREEN_ITEM, bx, BUTTON_Y, 311, 92, PLATE);
             }
-            arrow.draw(ui, y - 118 * zoom);
+            arrow.draw(ui, x, y - 118 * zoom);
             for (int i = 0; i < 3; i++) {
                 ui.title(Answer.values()[i].text, (i - 1) * STEP, BUTTON_Y + 2, 200,
                         choice == i ? 27 : 24, choice == i ? Color.WHITE : Ui.GRADES[i]);
             }
         }
-        draw(ui, 0, y, zoom, arrow != null);
+        draw(ui, x, y, zoom, arrow != null);
     }
 
-    void draw(Ui ui, float x, float y, float z, boolean showMeaning) {
+    private void draw(Ui ui, float x, float y, float z, boolean showMeaning) {
         ui.region(ImageMaster.CARD_SUPER_SHADOW, x + 9 * z, y - 14 * z, z, Ui.SHADOW);
         ui.region(ImageMaster.CARD_SKILL_BG_BLUE, x, y, z, Color.WHITE);
         AtlasRegion art = CardLibrary.getCard(Insight.ID).portrait;
