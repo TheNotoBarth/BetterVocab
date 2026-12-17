@@ -7,6 +7,7 @@ import com.evacipated.cardcrawl.modthespire.lib.*;
 import com.megacrit.cardcrawl.characters.AbstractPlayer;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
 import com.megacrit.cardcrawl.helpers.RelicLibrary;
+import com.megacrit.cardcrawl.helpers.TipHelper;
 import com.megacrit.cardcrawl.monsters.AbstractMonster;
 import com.megacrit.cardcrawl.rooms.AbstractRoom;
 import java.io.IOException;
@@ -14,7 +15,7 @@ import java.nio.file.Paths;
 
 @SpireInitializer
 public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurnStartPostDrawSubscriber,
-        RenderSubscriber, PostBattleSubscriber {
+        PostBattleSubscriber {
     private static BetterVocab instance;
     private Study study;
     private ProgressFile file;
@@ -95,9 +96,12 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
         return true;
     }
 
-    @Override
-    public void receiveRender(SpriteBatch sb) {
-        if (visible()) prompt.render(new Ui(sb));
+    // The game flushes all queued tooltips here, after BaseMod's render hook and before the cursor.
+    @SpirePatch(clz = TipHelper.class, method = "render")
+    public static class PromptLayer {
+        public static void Postfix(SpriteBatch sb) {
+            if (instance != null && instance.visible()) instance.prompt.render(new Ui(sb));
+        }
     }
 
     private void update() {
