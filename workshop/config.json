@@ -1,0 +1,7 @@
+{
+  "title": "更好的背词mod",
+  "description": "一回合，一张单词卡。\n\n按住查看中文释义，向左、中、右拖动并松开，分别表示认识、模糊、忘记。单词卡不会进入牌组，不消耗能量，也不触发出牌效果。按 Esc 可跳过本次背词，照常进行战斗。\n\n在模组设置中切换词书、选词或粘贴优先词表（每行一个词或短语），查看已学单词和每日统计。使用 ECDICT 离线词典，按记忆情况安排当天巩固和跨日复习。\n\n需启用 ModTheSpire 和 BaseMod。界面为简体中文。",
+  "visibility": "private",
+  "changeNote": "1.0.0",
+  "tags": ["Utility", "Quality of Life"]
+}
