@@ -23,7 +23,8 @@ final class WordPrompt {
     private WordCard held, hovered;
     private TargetArrow arrow;
     private int choice = -1;
-    private long started;
+    private final long started, maxMillis;
+    private long recordedMillis;
 
     WordPrompt(Study study, int day, int monsters) {
         this.study = study;
@@ -36,6 +37,8 @@ final class WordPrompt {
             cards.add(new WordCard(entry, type, ui));
         }
         layout(ui, true);
+        // All answers share one time limit based on the cards actually shown at opening.
+        maxMillis = cards.size() * 60_000L;
         started = System.nanoTime();
     }
 
@@ -122,9 +125,9 @@ final class WordPrompt {
                 if (target >= 0 && InputHelper.justReleasedClickLeft) {
                     CardCrawlGame.sound.play("UI_CLICK_1");
                     int day = Study.today();
-                    long now = System.nanoTime();
-                    study.answer(card.entry.word, ANSWERS[target], day, (now - started) / 1_000_000);
-                    started = now;
+                    long totalMillis = Math.min(maxMillis, (System.nanoTime() - started) / 1_000_000L);
+                    study.answer(card.entry.word, ANSWERS[target], day, totalMillis - recordedMillis);
+                    recordedMillis = totalMillis;
                     cards.remove(card);
                     if (study.finished(day)) cards.clear();
                     return true;
