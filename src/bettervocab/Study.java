@@ -69,7 +69,8 @@ final class Study {
 
     int select(int count, boolean random) {
         List<String> pool = new ArrayList<>(bookWords());
-        if (random) Collections.shuffle(pool);
+        // Keep the book shuffle independent of both the run and Java's shared shuffle stream.
+        if (random) Collections.shuffle(pool, new Random(System.nanoTime()));
         int added = 0;
         for (String word : pool) {
             if (added >= count) break;
