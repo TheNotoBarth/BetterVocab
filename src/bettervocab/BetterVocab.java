@@ -4,7 +4,8 @@ import basemod.BaseMod;
 import basemod.interfaces.*;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.evacipated.cardcrawl.modthespire.lib.*;
-import com.megacrit.cardcrawl.characters.AbstractPlayer;
+import com.megacrit.cardcrawl.actions.AbstractGameAction;
+import com.megacrit.cardcrawl.actions.common.DrawCardAction;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
 import com.megacrit.cardcrawl.helpers.RelicLibrary;
 import com.megacrit.cardcrawl.helpers.TipHelper;
@@ -19,6 +20,7 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
     private static BetterVocab instance;
     private Study study;
     private ProgressFile file;
+    private AbstractGameAction pendingDraw;
     private WordPrompt prompt;
     private AbstractRoom room;
     boolean saveFailed;
@@ -53,11 +55,25 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
 
     @Override
     public void receiveOnPlayerTurnStartPostDraw() {
+        pendingDraw = null;
         if (study == null || !study.data.enabled || prompt != null) return;
-        AbstractRoom current = AbstractDungeon.getCurrRoom();
+        // Both the opening hand and later turns queue the draw before this callback.
+        // Remember the action itself so a mid-turn draw can never trigger another prompt.
+        for (AbstractGameAction action : AbstractDungeon.actionManager.actions) {
+            if (action instanceof DrawCardAction) {
+                room = AbstractDungeon.getCurrRoom();
+                pendingDraw = action;
+                break;
+            }
+        }
+    }
+
+    private void beforeDraw() {
+        pendingDraw = null;
+        if (!inCombat()) return;
         int monsters = 0;
-        if (current.monsters != null) {
-            for (AbstractMonster monster : current.monsters.monsters) {
+        if (room.monsters != null) {
+            for (AbstractMonster monster : room.monsters.monsters) {
                 if (!monster.isDeadOrEscaped() && !monster.halfDead && !monster.isDying
                         && !monster.isEscaping && !monster.escaped && monster.currentHealth > 0) monsters++;
             }
@@ -65,7 +81,6 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
         try {
             WordPrompt turn = new WordPrompt(study, Study.today(), monsters);
             if (turn.cards.isEmpty()) return;
-            room = current;
             prompt = turn;
         } catch (RuntimeException failure) {
             failure.printStackTrace();
@@ -74,6 +89,7 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
 
     private void close() {
         if (prompt != null) prompt.cancelAim();
+        pendingDraw = null;
         prompt = null;
         room = null;
     }
@@ -81,14 +97,18 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
     @Override
     public void receivePostBattle(AbstractRoom ended) { close(); }
 
-    private boolean visible() {
-        if (prompt == null) return false;
+    private boolean inCombat() {
         if (AbstractDungeon.currMapNode == null || room == null || room != AbstractDungeon.getCurrRoom()
                 || room.phase != AbstractRoom.RoomPhase.COMBAT || room.isBattleOver
                 || AbstractDungeon.player == null || AbstractDungeon.player.currentHealth <= 0) {
             close();
             return false;
         }
+        return true;
+    }
+
+    private boolean visible() {
+        if (prompt == null || !inCombat()) return false;
         if (AbstractDungeon.isScreenUp) {
             prompt.cancelAim();
             return false;
@@ -114,17 +134,15 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
     @SpirePatch(clz = AbstractDungeon.class, method = "update")
     public static class Modal {
         public static SpireReturn<Void> Prefix() {
-            if (instance == null || !instance.visible()) return SpireReturn.Continue();
+            if (instance == null) return SpireReturn.Continue();
+            if (instance.pendingDraw != null && !AbstractDungeon.isScreenUp
+                    && AbstractDungeon.actionManager.currentAction == instance.pendingDraw) {
+                instance.beforeDraw();
+                if (instance.prompt != null) return SpireReturn.Return();
+            }
+            if (!instance.visible()) return SpireReturn.Continue();
             instance.update();
             return SpireReturn.Return();
-        }
-    }
-
-    // The next-turn callback can also run midway through AbstractRoom.update().
-    @SpirePatch(clz = AbstractPlayer.class, method = "updateInput")
-    public static class OpeningFrame {
-        public static SpireReturn<Void> Prefix() {
-            return instance != null && instance.visible() ? SpireReturn.Return() : SpireReturn.Continue();
         }
     }
 }
