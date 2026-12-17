@@ -39,6 +39,10 @@ final class WordPrompt {
         started = System.nanoTime();
     }
 
+    private static float buttonX(int index) {
+        return (index - 1) * STEP;
+    }
+
     private void layout(Ui ui, boolean opening) {
         int n = cards.size();
         if (n == 0) return;
@@ -50,8 +54,24 @@ final class WordPrompt {
             int row = i / columns, inRow = Math.min(columns, n - row * columns);
             float x = (i % columns - (inRow - 1) / 2f) * 346 * scale;
             float y = rows == 1 ? 0 : 88 + ((rows - 1) / 2f - row) * 454 * scale;
-            if (opening) card.place(x, y, scale);
-            else card.move(ui, x, y, scale, card == hovered, card == held, choice);
+            if (opening) {
+                card.place(x, y, scale);
+                continue;
+            }
+            float zoom = scale;
+            if (card == hovered) {
+                x = Math.max(-756, Math.min(756, x));
+                y = Math.max(card == held ? -24 : -76, Math.min(245, y));
+                zoom = card == held ? 1.12f : 1.09f;
+            }
+            if (card == held && choice >= 0) {
+                // Offset from the card's resting center, so holding still never accumulates drift.
+                float dx = buttonX(choice) - x, dy = BUTTON_Y - y;
+                float shift = 18f / (float) Math.hypot(dx, dy);
+                x += dx * shift;
+                y += dy * shift;
+            }
+            card.move(ui, x, y, zoom);
         }
     }
 
@@ -91,7 +111,7 @@ final class WordPrompt {
         if (held != null) {
             int target = -1;
             for (int i = 0; i < ANSWERS.length; i++) {
-                if (ui.over((i - 1) * STEP, BUTTON_Y, 342, 132)) target = i;
+                if (ui.over(buttonX(i), BUTTON_Y, 342, 132)) target = i;
             }
             if (target >= 0 && target != choice) CardCrawlGame.sound.play("UI_HOVER");
             choice = target;
@@ -118,20 +138,20 @@ final class WordPrompt {
     void render(Ui ui) {
         ui.rect(0, 0, Settings.WIDTH / ui.scale, Settings.HEIGHT / ui.scale, VEIL);
         for (WordCard card : cards) if (card != hovered) card.draw(ui, false);
-        if (held != null) {
-            if (cards.size() > 1) ui.rect(0, 0, Settings.WIDTH / ui.scale, Settings.HEIGHT / ui.scale, SHADE);
-            for (int i = 0; i < ANSWERS.length; i++) {
-                float bx = (i - 1) * STEP;
-                boolean active = i == choice;
-                ui.image(ImageMaster.REWARD_SCREEN_ITEM, bx, BUTTON_Y, active ? 329 : 318,
-                        active ? 111 : 100, active ? Ui.GRADES[i] : EDGE);
-                ui.image(ImageMaster.REWARD_SCREEN_ITEM, bx, BUTTON_Y, 311, 92, PLATE);
-            }
-            arrow.draw(ui, held.x, held.y - 118 * held.zoom);
-            for (int i = 0; i < ANSWERS.length; i++) {
-                ui.title(ANSWERS[i].text, (i - 1) * STEP, BUTTON_Y + 2, 200,
-                        choice == i ? 27 : 24, choice == i ? Color.WHITE : Ui.GRADES[i]);
-            }
+        if (held != null && cards.size() > 1) {
+            ui.rect(0, 0, Settings.WIDTH / ui.scale, Settings.HEIGHT / ui.scale, SHADE);
+        }
+        for (int i = 0; i < ANSWERS.length; i++) {
+            float bx = buttonX(i);
+            boolean active = i == choice;
+            ui.image(ImageMaster.REWARD_SCREEN_ITEM, bx, BUTTON_Y, active ? 329 : 318,
+                    active ? 111 : 100, active ? Ui.GRADES[i] : EDGE);
+            ui.image(ImageMaster.REWARD_SCREEN_ITEM, bx, BUTTON_Y, 311, 92, PLATE);
+        }
+        if (held != null) arrow.draw(ui, held.x, held.y - 118 * held.zoom);
+        for (int i = 0; i < ANSWERS.length; i++) {
+            ui.title(ANSWERS[i].text, buttonX(i), BUTTON_Y + 2, 200,
+                    choice == i ? 27 : 24, choice == i ? Color.WHITE : Ui.GRADES[i]);
         }
         if (hovered != null) hovered.draw(ui, held != null);
     }

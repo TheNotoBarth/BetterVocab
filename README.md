@@ -6,7 +6,7 @@
 
 1. 在创意工坊订阅 [ModTheSpire](https://steamcommunity.com/sharedfiles/filedetails/?id=1605060445) 和 [BaseMod](https://steamcommunity.com/sharedfiles/filedetails/?id=1605833019)。本地安装时，把 `workshop/content/BetterVocab.jar` 放入游戏目录的 `mods` 文件夹。
 2. 从 Steam 选择带模组启动，在启动器勾选 BaseMod 和「更好的背词mod」。从主菜单的「模组」进入本模组的设置。
-3. 玩家回合开始时，按住任意单词卡查看释义，用箭头瞄准「认识」「模糊」或「忘记」后松手。多张卡同时展示，可按任意顺序作答。右键或在选区外松手可取消瞄准。Esc 跳过本回合剩下的卡，已提交的评分保留。
+3. 玩家回合开始时，单词卡和「认识」「模糊」「忘记」同时出现。按住任意卡片查看释义，拖动箭头瞄准选项，卡片会向该选项轻移。松手提交评分。多张卡同时展示，可按任意顺序作答。右键或在选区外松手可取消瞄准。Esc 跳过本回合剩下的卡，已提交的评分保留。
 
 ## 设置
 

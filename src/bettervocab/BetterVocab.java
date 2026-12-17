@@ -14,7 +14,7 @@ import java.nio.file.Paths;
 
 @SpireInitializer
 public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurnStartPostDrawSubscriber,
-        PostRenderSubscriber, PostBattleSubscriber {
+        RenderSubscriber, PostBattleSubscriber {
     private static BetterVocab instance;
     private Study study;
     private ProgressFile file;
@@ -96,7 +96,7 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
     }
 
     @Override
-    public void receivePostRender(SpriteBatch sb) {
+    public void receiveRender(SpriteBatch sb) {
         if (visible()) prompt.render(new Ui(sb));
     }
 

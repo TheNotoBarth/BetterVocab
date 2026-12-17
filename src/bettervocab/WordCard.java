@@ -33,16 +33,7 @@ final class WordCard {
         return ui.over(x, y, 296 * zoom, 412 * zoom);
     }
 
-    void move(Ui ui, float cx, float cy, float scale, boolean hover, boolean held, int choice) {
-        if (hover) {
-            cx = Math.max(-756, Math.min(756, cx));
-            cy = Math.max(held ? -24 : -76, Math.min(245, cy));
-            scale = held ? 1.12f : 1.09f;
-        }
-        if (held && choice >= 0) {
-            cx += (choice - 1) * 15;
-            cy -= choice == 1 ? 17 : 11;
-        }
+    void move(Ui ui, float cx, float cy, float scale) {
         x = MathHelper.cardLerpSnap(x * ui.scale, cx * ui.scale) / ui.scale;
         y = MathHelper.cardLerpSnap(y * ui.scale, cy * ui.scale) / ui.scale;
         zoom = MathHelper.cardScaleLerpSnap(zoom, scale);
