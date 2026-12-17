@@ -120,10 +120,8 @@ final class Study {
     }
 
     int pending(int day) {
+        // A same-day retry is already represented by its first rating in the chart.
         int remaining = due(day, true);
-        for (Memory m : data.learned.values()) {
-            if (!m.mastered && m.lastDay == day && m.retryAt > 0) remaining++;
-        }
         int slots = newSlots(day);
         int count = data.selected.size();
         if (count < slots) {

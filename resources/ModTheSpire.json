@@ -1,0 +1,10 @@
+{
+  "modid": "BetterVocab",
+  "name": "更好的背词mod",
+  "author_list": ["Noto"],
+  "description": "每回合一词。按住看释义，拖向认识、模糊或忘记。支持离线词书、逐行导入和复习统计。",
+  "version": "1.0.0",
+  "sts_version": "12-18-2022",
+  "mts_version": "3.30.0",
+  "dependencies": ["basemod"]
+}

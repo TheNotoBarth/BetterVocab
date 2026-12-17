@@ -43,7 +43,7 @@ def prepare(source=None):
                 if row["oxford"] == "1":
                     tags.append("oxford")
                 if tags:
-                    rank = int(row["frq"] or row["bnc"] or 0) or int(row["bnc"] or 0) or 999999
+                    rank = int(row["frq"] or 0) or int(row["bnc"] or 0) or 999999
                     books.append((rank, word, " ".join(tags)))
                     counts.update(tags)
     with (INDEX / "books.tsv").open("w", encoding="utf-8", newline="\n") as stream:

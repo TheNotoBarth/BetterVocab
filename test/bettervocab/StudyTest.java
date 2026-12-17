@@ -68,7 +68,8 @@ public final class StudyTest {
                 if (m != null) assert m.dueDay <= d || (m.lastDay == d && m.retryAt > 0);
                 int r = rng.nextInt(10);
                 s.answer(word, r < 7 ? KNOWN : r == 7 ? FUZZY : FORGOT, d, 900);
-                assert ++answered < 10000;
+                answered++;
+                assert answered < 10000;
             }
             assert s.pending(d) == 0;
         }

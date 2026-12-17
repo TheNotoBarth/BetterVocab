@@ -1,5 +1,3 @@
 /build/
 /workshop/content/*.jar
-/workshop/steam_id.txt
-/workshop/.workshop*
 __pycache__/
