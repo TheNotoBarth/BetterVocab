@@ -67,6 +67,7 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
     }
 
     private void close() {
+        if (card != null) card.cancelAim();
         card = null;
         room = null;
     }
@@ -82,7 +83,11 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
             close();
             return false;
         }
-        return !AbstractDungeon.isScreenUp;
+        if (AbstractDungeon.isScreenUp) {
+            card.cancelAim();
+            return false;
+        }
+        return true;
     }
 
     @Override
