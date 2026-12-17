@@ -31,11 +31,9 @@ final class Ui {
 
     private Ui(SpriteBatch sb, boolean panel) {
         this.sb = sb;
-        float fit = Math.min(Settings.WIDTH / 1920f, Settings.HEIGHT / 1080f);
-        smoothText = panel && fit < 1;
-        scale = smoothText ? Math.min(1, fit * 1.2f) : fit;
-        // Leave room for ModTheSpire's Close button, which is drawn over the panel.
-        originY = Settings.HEIGHT / 2f + (scale - fit) * 360;
+        scale = Math.min(Settings.WIDTH / 1920f, Settings.HEIGHT / 1080f);
+        smoothText = panel && scale < 1;
+        originY = Settings.HEIGHT / 2f - (panel ? 30 * scale : 0);
         mx = (InputHelper.mX - Settings.WIDTH / 2f) / scale;
         my = (InputHelper.mY - originY) / scale;
     }
@@ -89,6 +87,15 @@ final class Ui {
     }
 
     void text(BitmapFont base, String text, float x, float y, float width, float size, Color color, boolean shadow) {
+        text(base, text, x, y, width, size, color, shadow, true);
+    }
+
+    void leftLabel(String text, float x, float y, float width, float size, Color color) {
+        text(FontHelper.cardDescFont_N, text, x, y, width, size, color, true, false);
+    }
+
+    private void text(BitmapFont base, String text, float x, float y, float width, float size, Color color,
+                      boolean shadow, boolean centered) {
         if (sb == null || text.isEmpty()) return;
         BitmapFont f = font(base);
         float sx = f.getScaleX(), sy = f.getScaleY();
@@ -98,7 +105,7 @@ final class Ui {
         old.set(f.getColor());
         f.getData().setScale(sx * factor, sy * factor);
         layout.setText(f, text);
-        float left = Math.round(x(x) - layout.width / 2);
+        float left = Math.round(x(x) - (centered ? layout.width / 2 : 0));
         float top = Math.round(y(y) + layout.height / 2);
         if (shadow) {
             f.setColor(SHADOW);

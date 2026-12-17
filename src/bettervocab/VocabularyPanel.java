@@ -30,8 +30,8 @@ final class VocabularyPanel extends ModPanel {
     private boolean books, searching;
     private int page, filter, day, unselected, slots;
     private String query = "", focus;
-    private WordCard preview;
-    private List<String> details;
+    private String previewWord;
+    private List<String> heading, meaning, details;
     private int detailPage;
     private Study.Batch batch;
     private boolean click;
@@ -65,7 +65,7 @@ final class VocabularyPanel extends ModPanel {
         }
         if (!query.isEmpty()) rows.removeIf(w -> !w.toLowerCase(Locale.ROOT).contains(query));
         page = Math.max(0, Math.min(page, lastPage()));
-        preview = null;
+        previewWord = null;
         focus = page * ROWS < rows.size() ? rows.get(page * ROWS) : null;
     }
 
@@ -285,6 +285,22 @@ final class VocabularyPanel extends ModPanel {
         if (button("返回", 0, -282, 180, false)) details = null;
     }
 
+    private void preview() {
+        if (!focus.equals(previewWord)) {
+            Lexicon.Entry entry = study.dictionary.find(focus);
+            heading = ui.wrap(entry.word, 352, 23, 2);
+            meaning = ui.wrap(entry.meaning, 352, 18, 7);
+            previewWord = focus;
+        }
+        for (int i = 0; i < heading.size(); i++) {
+            ui.title(heading.get(i), 385, 78 + ((heading.size() - 1) / 2f - i) * 36, 352, 23, GOLD_COLOR);
+        }
+        ui.rect(385, 30, 352, 1.5f, Ui.RULE);
+        for (int i = 0; i < meaning.size(); i++) {
+            ui.leftLabel(meaning.get(i), 209, -4 - i * 33, 352, 18, CREAM_COLOR);
+        }
+    }
+
     private void words() {
         boolean pick = tab == Tab.PICK;
         if (pick) {
@@ -338,17 +354,11 @@ final class VocabularyPanel extends ModPanel {
                 return;
             }
         }
-        if (focus != null && hit(385, -55, 256, 349)) {
+        if (focus != null && hit(385, -53, 370, 345)) {
             openWord();
             return;
         }
-        if (focus != null && ui.sb != null) {
-            if (preview == null || !preview.entry.word.equals(focus)) {
-                Lexicon.Entry entry = study.dictionary.find(focus);
-                preview = new WordCard(entry, data.learned.containsKey(focus) ? "已学" : "单词", ui);
-            }
-            preview.draw(ui, 385, -55, .835f, true);
-        }
+        if (focus != null && ui.sb != null) preview();
         if (button("<", -551, -284, 61, false) && page > 0) { page--; focus = rows.get(page * ROWS); }
         ui.label((page + 1) + " / " + (lastPage() + 1), -438, -284, 152, 16, CREAM_COLOR);
         if (button(">", -327, -284, 61, false) && page < lastPage()) { page++; focus = rows.get(page * ROWS); }
