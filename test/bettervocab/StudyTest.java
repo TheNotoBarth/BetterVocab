@@ -58,6 +58,8 @@ public final class StudyTest {
         s.answer("book", FORGOT, day - 1, 1400);
         data.perTurn = 2;
         data.target = 3;
+        data.byMonsters = false;
+        data.stopAtGoal = true;
         assert s.turn(day, 4).equals(Arrays.asList("book", "apple"));
         data.byMonsters = true;
         assert s.turn(day, 0).isEmpty();
@@ -114,12 +116,9 @@ public final class StudyTest {
         long start = System.currentTimeMillis();
         Lexicon dict = new Lexicon();
         ProgressFile file = new ProgressFile(Paths.get(args[0], "跨日学习记录.json"));
-        java.nio.file.Files.write(Paths.get(args[0], "跨日学习记录.json"),
-                "{\"target\":50,\"book\":\"CET4\",\"learned\":{},\"selected\":[],\"history\":{}}"
-                        .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         Study s = new Study(dict, file.load());
-        assert s.data.stopAtGoal && s.data.perTurn == 1 && !s.data.byMonsters && s.data.removed.isEmpty();
         int day = 20700;
+        assert s.data.target == 50 && s.turn(day, 1).size() == 1 && s.turn(day, 3).size() == 3;
         Study.Batch batch = s.preview("\uFEFFtake off\r\n Apple \nTAKE    OFF\n\r\nin spite of\n"
                 + "a piece of cake\nice cream\rlook up\nbook\nruler\nzzzxxyy-unknown\nbook ruler");
         assert batch.accepted.equals(Arrays.asList("take off", "apple", "in spite of", "a piece of cake",
@@ -151,6 +150,12 @@ public final class StudyTest {
         assert s.pending(day) == 0;
         s.data.book = Lexicon.Book.CET4;
         s.data.target = 8;
+        assert s.turn(day, 2).size() == 2 && s.pending(day) == 0;
+        s.data.stopAtGoal = true;
+        s.data.byMonsters = false;
+        file.save(s.data);
+        Study saved = new Study(dict, file.load());
+        assert saved.turn(day, 2).isEmpty() && saved.turn(day + 1, 2).size() == 1;
         assert next(s, day) == null;
         assert next(s, day + 1).equals("take off");
         s.answer("take off", KNOWN, day + 1, 1000);

@@ -17,8 +17,8 @@ final class Study {
         Book book = Book.CET4;
         int target = 50;
         int perTurn = 1;
-        boolean byMonsters, newFirst, newOnly;
-        boolean stopAtGoal = true;
+        boolean byMonsters = true;
+        boolean newFirst, newOnly, stopAtGoal;
         Set<String> selected = new LinkedHashSet<>();
         Map<String, Memory> learned = new LinkedHashMap<>();
         // Don't auto-pick a removed word again. Keep only its last date for today's count.
