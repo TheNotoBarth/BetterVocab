@@ -5,9 +5,13 @@ import static java.lang.Math.*;
 /** Cross-day DHP model. Time and half-life are measured in days. */
 final class Memory {
     enum Answer {
-        KNOWN("认识"), FUZZY("模糊"), FORGOT("忘记");
+        KNOWN("认识", 0), FUZZY("模糊", 5), FORGOT("忘记", 2);
         final String text;
-        Answer(String text) { this.text = text; }
+        final int retryAfter;
+        Answer(String text, int retryAfter) {
+            this.text = text;
+            this.retryAfter = retryAfter;
+        }
     }
 
     int firstDay, lastDay, dueDay, difficulty, reviewDays, retryAt;
@@ -21,8 +25,11 @@ final class Memory {
 
     // Display the full planned interval on a log scale. Only a new plan changes it.
     int progressPercent() {
-        int days = dueDay - lastDay;
-        if (mastered || days >= 365) return 100;
+        return mastered ? 100 : progressPercent(dueDay - lastDay);
+    }
+
+    static int progressPercent(int days) {
+        if (days >= 365) return 100;
         return min(99, (int) round(100 * log1p(max(0, days)) / log1p(365)));
     }
 
@@ -85,6 +92,6 @@ final class Memory {
     void record(int day, Answer answer, int initialDifficulty, int shown) {
         plan(day, answer, initialDifficulty, true);
         // Positions count intervening words, not minutes spent in a fight.
-        retryAt = answer == Answer.KNOWN ? 0 : shown + (answer == Answer.FUZZY ? 5 : 2);
+        retryAt = answer.retryAfter == 0 ? 0 : shown + answer.retryAfter;
     }
 }

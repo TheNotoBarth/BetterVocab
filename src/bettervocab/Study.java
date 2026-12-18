@@ -101,8 +101,16 @@ final class Study {
         return data.newOnly ? d.fresh : d.total();
     }
 
+    private int remaining(int day) {
+        return data.target > 0 ? Math.max(0, data.target - completed(day)) : Integer.MAX_VALUE;
+    }
+
     boolean finished(int day) {
-        return data.stopAtGoal && data.target > 0 && completed(day) >= data.target;
+        return data.stopAtGoal && remaining(day) == 0;
+    }
+
+    private boolean studiedToday(String word, Memory m, int day) {
+        return m == null || m.reviewDays == 0 ? Objects.equals(data.removed.get(word), day) : m.lastDay == day;
     }
 
     int selectedNew(int day) {
@@ -128,15 +136,12 @@ final class Study {
 
         Plan(int day, int limit, boolean forecast) {
             this.limit = limit;
-            left = data.target > 0 && (forecast || data.stopAtGoal)
-                    ? Math.max(0, data.target - completed(day)) : Integer.MAX_VALUE;
+            left = forecast || data.stopAtGoal ? remaining(day) : Integer.MAX_VALUE;
             if (full()) return;
             List<String> reviews = new ArrayList<>(), retries = new ArrayList<>();
             int shown = stats(day).shown;
             for (String word : data.selected) {
-                Memory m = data.learned.get(word);
-                boolean repeated = m == null ? Objects.equals(data.removed.get(word), day) : m.lastDay == day;
-                if (!forecast && repeated) {
+                if (!forecast && studiedToday(word, data.learned.get(word), day)) {
                     words.add(word);
                     if (full()) return;
                 }
@@ -212,14 +217,26 @@ final class Study {
         return new Plan(day, Integer.MAX_VALUE, true).words.size();
     }
 
+    String previewAnswer(String word, Answer answer, int day) {
+        Memory m = data.learned.get(word);
+        if (m == null) m = new Memory();
+        if (m.mastered) return "暂停复习";
+        int days = m.previewDays(day, answer, dictionary.difficulty(word));
+        if (answer.retryAfter > 0) {
+            boolean counts = !studiedToday(word, m, day) && (!data.newOnly || m.reviewDays == 0);
+            if (!data.stopAtGoal || remaining(day) > (counts ? 1 : 0))
+                return "今日" + Memory.progressPercent(days) + "%";
+        }
+        return days + "天后复习";
+    }
+
     void answer(String word, Answer answer, int day, long millis) {
         Day today = data.history.computeIfAbsent(day, n -> new Day());
         Memory m = data.learned.computeIfAbsent(word, w -> new Memory());
-        Integer removedDay = data.removed.remove(word);
         data.selected.remove(word);
         today.shown++;
         today.millis += millis;
-        if ((m.reviewDays == 0 || m.lastDay != day) && !Objects.equals(removedDay, day)) {
+        if (!studiedToday(word, m, day)) {
             if (m.reviewDays == 0) today.fresh++;
             switch (answer) {
                 case KNOWN: today.known++; break;
@@ -227,6 +244,7 @@ final class Study {
                 case FORGOT: today.forgot++; break;
             }
         }
+        data.removed.remove(word);
         m.record(day, answer, dictionary.difficulty(word), today.shown);
     }
 }

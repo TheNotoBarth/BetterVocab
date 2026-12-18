@@ -27,6 +27,28 @@ public final class StudyTest {
             m.record(next, choice, difficulty, 2);
             assert m.dueDay == next + later;
         }
+
+        Study s = new Study(dictionary, new Study.Data());
+        s.data.book = Lexicon.Book.MANUAL;
+        s.toggle("apple");
+        String preview = s.previewAnswer("apple", FUZZY, day);
+        assert s.data.learned.isEmpty() && s.data.history.isEmpty();
+        s.answer("apple", FUZZY, day, 300);
+        Memory apple = s.data.learned.get("apple");
+        assert "apple".equals(next(s, day)) && preview.equals("今日" + apple.progressPercent() + "%");
+        assert s.previewAnswer("apple", FORGOT, day).equals(preview);
+        assert s.previewAnswer("apple", KNOWN, day).equals((apple.dueDay - day) + "天后复习");
+        s.answer("apple", KNOWN, day, 100);
+        assert next(s, day) == null;
+
+        s.data.target = 1;
+        s.data.stopAtGoal = true;
+        int due = apple.dueDay;
+        assert s.previewAnswer("apple", FORGOT, due).equals("1天后复习");
+        s.data.newOnly = true;
+        assert s.previewAnswer("apple", FORGOT, due).equals("今日12%");
+        s.answer("apple", FORGOT, due, 200);
+        assert "apple".equals(next(s, due));
     }
 
     private static void progress(Lexicon dictionary, int day, ProgressFile file) throws Exception {

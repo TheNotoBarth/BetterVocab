@@ -144,10 +144,7 @@ final class WordPrompt {
         choice = target;
         previewDay = day;
         String word = (held != null ? held : cards.get(0)).entry.word;
-        Memory memory = study.data.learned.get(word);
-        if (memory == null) memory = new Memory();
-        preview = memory.mastered ? "暂停复习" :
-                memory.previewDays(day, ANSWERS[choice], study.dictionary.difficulty(word)) + "天后复习";
+        preview = study.previewAnswer(word, ANSWERS[choice], day);
     }
 
     private boolean submit() {
