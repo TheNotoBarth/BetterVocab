@@ -55,7 +55,7 @@ final class WordPrompt {
         if (n == 0) return;
         int rows = n <= 5 ? 1 : Math.max(2, (int) Math.round(Math.sqrt(n / 3.0)));
         int columns = (n + rows - 1) / rows;
-        float scale = Math.min(1.01f, Math.min(1760f / (columns * 346), 792f / (rows * 454)));
+        float scale = Math.min(0.92f, Math.min(1760f / (columns * 346), 792f / (rows * 454)));
         for (int i = 0; i < n; i++) {
             WordCard card = cards.get(i);
             int row = i / columns, inRow = Math.min(columns, n - row * columns);
@@ -69,7 +69,7 @@ final class WordPrompt {
             if (card == hovered) {
                 x = Math.max(-756, Math.min(756, x));
                 y = Math.max(card == held ? -24 : -76, Math.min(245, y));
-                zoom = card == held ? 1.12f : 1.09f;
+                zoom = 1f;
             }
             if (card == held && choice >= 0) {
                 // Offset from the card's resting center, so holding still never accumulates drift.
@@ -248,7 +248,7 @@ final class WordPrompt {
         ui.rect(0, 0, Settings.WIDTH / ui.scale, Settings.HEIGHT / ui.scale, VEIL);
         for (int i = 0; i < cards.size(); i++) {
             WordCard card = cards.get(i);
-            if (card != hovered) card.draw(ui, i, false, false);
+            if (card != hovered) card.draw(ui, i, false, false, false);
         }
         if (held != null && cards.size() > 1) {
             ui.rect(0, 0, Settings.WIDTH / ui.scale, Settings.HEIGHT / ui.scale, SHADE);
@@ -266,6 +266,6 @@ final class WordPrompt {
                     choice == i ? 27 : 24, choice == i ? Color.WHITE : Ui.GRADES[i]);
         }
         if (choice >= 0) ui.label(preview, buttonX(choice), BUTTON_Y - 83, 330, 21, Settings.CREAM_COLOR);
-        if (hovered != null) hovered.draw(ui, cards.indexOf(hovered), held != null, keyboard);
+        if (hovered != null) hovered.draw(ui, cards.indexOf(hovered), true, held != null, keyboard);
     }
 }

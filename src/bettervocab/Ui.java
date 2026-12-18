@@ -74,6 +74,7 @@ final class Ui {
             p.size = Math.max(26, Math.round(26 * Settings.scale));
             p.minFilter = p.magFilter = Texture.TextureFilter.Linear;
             chinese = generator.generateFont(p);
+            chinese.setUseIntegerPositions(false);
         }
         return chinese;
     }
@@ -94,19 +95,54 @@ final class Ui {
         text(FontHelper.cardDescFont_N, text, x, y, width, size, color, true, false);
     }
 
-    private void text(BitmapFont base, String text, float x, float y, float width, float size, Color color,
-                      boolean shadow, boolean centered) {
+    void text(BitmapFont base, String text, float x, float y, float width, float size, Color color,
+              boolean shadow, boolean centered) {
+        drawText(base, text, x, y, width, size, 0, color, shadow, centered, false);
+    }
+
+    void nativeText(BitmapFont base, String text, float x, float y, float width, float zoom, float fallbackSize,
+                    Color color, boolean centered, boolean snap) {
+        drawText(base, text, x, y, width, fallbackSize * zoom, zoom, color, false, centered, snap);
+    }
+
+    void cardText(BitmapFont base, String text, float cx, float cy, float offsetX, float offsetY,
+                  float width, float zoom, float fallbackSize, boolean roundY, Color color) {
         if (sb == null || text.isEmpty()) return;
         BitmapFont f = font(base);
         float sx = f.getScaleX(), sy = f.getScaleY();
-        float factor = size * scale / f.getCapHeight();
+        f.getData().setScale(1f);
+        float target = f == base ? zoom * scale / Settings.scale : fallbackSize * zoom * scale / f.getCapHeight();
         layout.setText(f, text);
-        factor = Math.min(factor, width * scale / Math.max(1, layout.width));
+        target = Math.min(target, width * scale / Math.max(1, layout.width));
+        if (Math.abs(target - 1f) < 0.001f) target = 1f;
         old.set(f.getColor());
-        f.getData().setScale(sx * factor, sy * factor);
+        f.getData().setScale(target);
+        FontHelper.renderRotatedText(sb, f, text, x(cx), y(cy), offsetX * scale, offsetY * scale, 0f, roundY, color);
+        f.getData().setScale(sx, sy);
+        f.setColor(old);
+    }
+
+    private void drawText(BitmapFont base, String text, float x, float y, float width, float size, float nativeZoom,
+                          Color color, boolean shadow, boolean centered, boolean snap) {
+        if (sb == null || text.isEmpty()) return;
+        BitmapFont f = font(base);
+        float sx = f.getScaleX(), sy = f.getScaleY();
+        f.getData().setScale(1f);
+        float target = nativeZoom > 0 && f == base
+                ? nativeZoom * scale / Settings.scale
+                : size * scale / f.getCapHeight();
         layout.setText(f, text);
-        float left = Math.round(x(x) - (centered ? layout.width / 2 : 0));
-        float top = Math.round(y(y) + layout.height / 2);
+        target = Math.min(target, width * scale / Math.max(1, layout.width));
+        if (Math.abs(target - 1f) < 0.001f) target = 1f;
+        old.set(f.getColor());
+        f.getData().setScale(target);
+        layout.setText(f, text);
+        float left = x(x) - (centered ? layout.width / 2 : 0);
+        float top = y(y) + layout.height / 2;
+        if (snap || f.usesIntegerPositions()) {
+            left = Math.round(left);
+            top = Math.round(top);
+        }
         if (shadow) {
             f.setColor(SHADOW);
             f.draw(sb, text, left + scale, top - 2 * scale);
@@ -118,38 +154,54 @@ final class Ui {
     }
 
     List<String> wrap(String raw, float width, float size, int limit) {
-        BitmapFont f = font(FontHelper.cardDescFont_N);
-        List<String> lines = new ArrayList<>();
-        int start = 0;
-        String value = raw.replace("\\n", "\n").replace(", ", "，").trim();
-        float max = width * f.getCapHeight() / size;
-        while (start < value.length() && lines.size() < limit) {
-            int end = start + 1;
-            int lastBreak = -1;
-            while (end <= value.length()) {
-                char c = value.charAt(end - 1);
-                if (c == '\n') break;
-                layout.setText(f, value.substring(start, end));
-                boolean separator = "，、;；。".indexOf(c) >= 0;
-                if (layout.width > max && end > start + 1) {
-                    if (!separator) {
-                        end = lastBreak > start + (end - start) / 2 ? lastBreak : end - 1;
+        return wrap(FontHelper.cardDescFont_L, raw, width, size, 0, limit);
+    }
+
+    List<String> wrapNative(BitmapFont base, String raw, float width, float zoom, float fallbackSize, int limit) {
+        return wrap(base, raw, width, fallbackSize * zoom, zoom, limit);
+    }
+
+    private List<String> wrap(BitmapFont base, String raw, float width, float size, float nativeZoom, int limit) {
+        BitmapFont f = font(base);
+        float sx = f.getScaleX(), sy = f.getScaleY();
+        f.getData().setScale(1f);
+        try {
+            List<String> lines = new ArrayList<>();
+            int start = 0;
+            String value = raw.replace("\\n", "\n").replace(", ", "，").trim();
+            float max = nativeZoom > 0 && f == base
+                    ? width * Settings.scale / nativeZoom
+                    : width * f.getCapHeight() / size;
+            while (start < value.length() && lines.size() < limit) {
+                int end = start + 1;
+                int lastBreak = -1;
+                while (end <= value.length()) {
+                    char c = value.charAt(end - 1);
+                    if (c == '\n') break;
+                    layout.setText(f, value.substring(start, end));
+                    boolean separator = "，、;；。".indexOf(c) >= 0;
+                    if (layout.width > max && end > start + 1) {
+                        if (!separator) {
+                            end = lastBreak > start + (end - start) / 2 ? lastBreak : end - 1;
+                        }
+                        break;
                     }
-                    break;
+                    if (separator || c == ' ') lastBreak = end;
+                    end++;
                 }
-                if (separator || c == ' ') lastBreak = end;
-                end++;
+                end = Math.min(end, value.length());
+                String line = value.substring(start, end).trim();
+                if (!line.isEmpty()) lines.add(line);
+                start = end;
+                while (start < value.length() && Character.isWhitespace(value.charAt(start))) start++;
             }
-            end = Math.min(end, value.length());
-            String line = value.substring(start, end).trim();
-            if (!line.isEmpty()) lines.add(line);
-            start = end;
-            while (start < value.length() && Character.isWhitespace(value.charAt(start))) start++;
+            if (start < value.length()) {
+                int last = lines.size() - 1;
+                lines.set(last, lines.get(last) + "…");
+            }
+            return lines;
+        } finally {
+            f.getData().setScale(sx, sy);
         }
-        if (start < value.length()) {
-            int last = lines.size() - 1;
-            lines.set(last, lines.get(last) + "…");
-        }
-        return lines;
     }
 }
