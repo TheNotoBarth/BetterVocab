@@ -2,8 +2,8 @@
   "modid": "BetterVocab",
   "name": "更好的背词mod",
   "author_list": ["Noto"],
-  "description": "发牌前背单词。按住看释义，瞄准看复习间隔。支持原版选牌快捷键和单卡直接评分。",
-  "version": "0.1.4",
+  "description": "更好的背词Mod，基于DHP的权威复习间隔，零战斗侵入。",
+  "version": "0.1.5",
   "sts_version": "12-18-2022",
   "mts_version": "3.30.0",
   "dependencies": ["basemod"]

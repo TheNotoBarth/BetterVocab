@@ -4,7 +4,7 @@
 
 ## 使用
 
-1. 在创意工坊订阅 [ModTheSpire](https://steamcommunity.com/sharedfiles/filedetails/?id=1605060445) 和 [BaseMod](https://steamcommunity.com/sharedfiles/filedetails/?id=1605833019)。本地安装时，把 `workshop/content/BetterVocab.jar` 放入游戏目录的 `mods` 文件夹。
+1. 在创意工坊订阅 [ModTheSpire](https://steamcommunity.com/sharedfiles/filedetails/?id=1605060445) 和 [BaseMod](https://steamcommunity.com/sharedfiles/filedetails/?id=1605833019)。从源码安装时，先按下方「构建」生成 `workshop/content/BetterVocab.jar`，再将它放入游戏目录的 `mods` 文件夹。
 2. 从 Steam 选择带模组启动，在启动器勾选 BaseMod 和「更好的背词mod」。从主菜单的「模组」进入本模组的设置。
 3. 每回合发牌前会出现词卡。答完或按 Esc 跳过剩余词卡后，游戏继续发牌。已提交的评分会保留。
 
@@ -56,10 +56,14 @@ python -X utf8 tools/build.py --test
 
 ## 创意工坊
 
-`workshop` 是官方上传器工作目录，包含 `config.json`、`image.jpg` 和仅含成品 JAR 的 `content`。默认可见性为 `private`。需要公开时修改配置中的 `visibility` 为 `public`。在 Steam 登录后，从游戏安装目录的 PowerShell 执行以下命令，替换成实际工作目录。
+登录 Steam，按提示接受[创意工坊协议](https://steamcommunity.com/sharedfiles/workshoplegalagreement)。构建后直接使用已有的 `workshop` 工作目录，里面有页面文案 `config.json`、封面 `image.jpg` 和仅含成品 JAR 的 `content`。
+
+在项目根目录或上传包解压目录打开 PowerShell，将游戏路径换成自己的安装目录，再运行[游戏自带上传器](https://steamcommunity.com/sharedfiles/filedetails/?id=1767940979)。
 
 ```powershell
-.\jre\bin\java.exe "-Dfile.encoding=UTF-8" -jar .\mod-uploader.jar upload -w "C:\Users\Noto\Desktop\project\BetterVocab\workshop"
+$workspace = (Resolve-Path -LiteralPath '.\workshop').Path
+Set-Location -LiteralPath 'D:\SteamLibrary\steamapps\common\SlayTheSpire'
+.\jre\bin\java.exe "-Dfile.encoding=UTF-8" -jar .\mod-uploader.jar upload -w "$workspace"
 ```
 
-首次上传后保留上传器写回的 `steamPublishedID`，更新时沿用该目录。工坊条目中将 ModTheSpire 和 BaseMod 设为必需物品。
+首次上传默认为私密。保留上传器写回 `workshop/config.json` 的 `steamPublishedID`，检查页面和封面，将 ModTheSpire 与 BaseMod 添加为必需物品。确认后把同一文件中的 `visibility` 改为 `public`，在游戏目录重跑最后一行。后续更新沿用这个目录和 ID，替换 JAR、更新 `changeNote` 后再次上传。

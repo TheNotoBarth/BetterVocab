@@ -3,6 +3,8 @@ package bettervocab;
 import basemod.BaseMod;
 import basemod.interfaces.*;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.evacipated.cardcrawl.modthespire.Loader;
+import com.evacipated.cardcrawl.modthespire.ModInfo;
 import com.evacipated.cardcrawl.modthespire.lib.*;
 import com.megacrit.cardcrawl.actions.AbstractGameAction;
 import com.megacrit.cardcrawl.actions.common.DrawCardAction;
@@ -35,8 +37,12 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
         try {
             file = new ProgressFile(Paths.get(SpireConfig.makeFilePath("BetterVocab", "study", "json")));
             study = new Study(new Lexicon(), file.load());
-            BaseMod.registerModBadge(RelicLibrary.getRelic("Enchiridion").img, "更好的背词mod",
-                    "Noto", "回合背词", new VocabularyPanel(study, this));
+            for (ModInfo info : Loader.MODINFOS) {
+                if (!"BetterVocab".equals(info.ID)) continue;
+                BaseMod.registerModBadge(RelicLibrary.getRelic("Enchiridion").img, info.Name,
+                        String.join(", ", info.Authors), info.Description, new VocabularyPanel(study, this));
+                break;
+            }
         } catch (IOException | RuntimeException failure) {
             failure.printStackTrace();
             study = null;
