@@ -1,10 +1,22 @@
 # 更好的背词mod
 
-适用于 Steam 版《杀戮尖塔》一代。单词卡是独立界面，直接调用游戏的卡框、洞见插画、字体、音效和瞄准箭头素材。它不会进入任何牌堆、出牌队列或出牌记录。随机选词使用独立随机源，背词不消耗爬塔的随机数。
+适用于 Steam 版《杀戮尖塔》一代。查词使用本地 ECDICT 词典，全程离线。单词卡是独立界面，直接调用游戏的卡框、洞见插画、字体、音效和瞄准箭头素材。它不会进入任何牌堆、出牌队列或出牌记录。随机选词使用独立随机源，背词不消耗爬塔的随机数。
 
-## 使用
+## 构建与测试
 
-1. 在创意工坊订阅 [ModTheSpire](https://steamcommunity.com/sharedfiles/filedetails/?id=1605060445) 和 [BaseMod](https://steamcommunity.com/sharedfiles/filedetails/?id=1605833019)。从源码安装时，先按下方「构建」生成 `workshop/content/BetterVocab.jar`，再将它放入游戏目录的 `mods` 文件夹。
+在 Windows 上准备 Python 3、支持 `--release 8` 的 JDK 和游戏本体，并订阅 [ModTheSpire](https://steamcommunity.com/sharedfiles/filedetails/?id=1605060445) 与 [BaseMod](https://steamcommunity.com/sharedfiles/filedetails/?id=1605833019)。在项目根目录运行以下命令。
+
+```powershell
+python -X utf8 tools/build.py --test
+```
+
+脚本从 Steam 库查找游戏，也可用 `--game "D:\SteamLibrary\steamapps\common\SlayTheSpire"` 指定安装目录。首次构建会用系统 curl 下载固定版本的 [ECDICT](https://github.com/skywind3000/ECDICT) 并校验，索引缓存在 `build/dictionary`。若已有对应版本的 CSV，可先运行 `python -X utf8 tools/dictionary.py "词典路径\ecdict.csv"` 离线建索引。词书取自 ECDICT 的考试和牛津标签。第三方许可位于 `resources/licenses` 并随 JAR 分发。
+
+`--test` 使用游戏自带的 Java 运行 `test/bettervocab/StudyTest.java`，通过临时学习记录验证词典、选词、复习排期和数据读写。测试通过后，脚本将成品写入 `workshop/content/BetterVocab.jar`。
+
+## 本地试用
+
+1. 将构建好的 `BetterVocab.jar` 放入游戏目录的 `mods` 文件夹。
 2. 从 Steam 选择带模组启动，在启动器勾选 BaseMod 和「更好的背词mod」。从主菜单的「模组」进入本模组的设置。
 3. 每回合发牌前会出现词卡。答完或按 Esc 跳过剩余词卡后，游戏继续发牌。已提交的评分会保留。
 
@@ -43,27 +55,3 @@ in spite of
 参照[墨墨背单词使用帮助](https://www.maimemo.com/help30)与[记忆算法更新日志](https://memodocs.maimemo.com/docs/maimemo-algorithm-updates)。当天第一次反馈决定跨日间隔。「认识」结束当天练习。「模糊」和「忘记」分别隔 5 个、2 个其他词再出现，剩余词不足时提前巩固。后续反馈只改当天队列。
 
 跨日使用 Ye、Su、Cao 在 KDD 2022 发表的 [A Stochastic Shortest Path Algorithm for Optimizing Spaced Repetition Scheduling](https://doi.org/10.1145/3534678.3539081) 中的 [DHP 模型与公开参数](https://github.com/maimemo/SSP-MMC/blob/main/model/utils.py)。用词频估算初始难度，根据实际间隔和个人回忆结果更新记忆半衰期。85% 目标保留率、首次一日先验、模糊反馈的几何平均与 4 天上限、忘记次日复习和日内间隔是本模组的本地策略。它不连接墨墨，也未使用其线上个性化参数。
-
-## 构建
-
-Windows 下使用 Python 3、支持 `--release 8` 的 JDK 和本机游戏、ModTheSpire、BaseMod。项目根目录运行以下命令。首次构建会用系统 curl 下载固定版本的 [ECDICT](https://github.com/skywind3000/ECDICT) 并校验，索引缓存在 `build/dictionary`，游戏中查词完全离线。
-
-```powershell
-python -X utf8 tools/build.py --test
-```
-
-可用 `--game "D:\SteamLibrary\steamapps\common\SlayTheSpire"` 指定游戏路径。输出为 `workshop/content/BetterVocab.jar`。词书取自 ECDICT 的考试和牛津标签。若已有对应 CSV，先运行 `python -X utf8 tools/dictionary.py "词典路径\ecdict.csv"` 可离线建索引。第三方许可位于 `resources/licenses` 并随 JAR 分发。
-
-## 创意工坊
-
-登录 Steam，按提示接受[创意工坊协议](https://steamcommunity.com/sharedfiles/workshoplegalagreement)。构建后直接使用已有的 `workshop` 工作目录，里面有页面文案 `config.json`、封面 `image.jpg` 和仅含成品 JAR 的 `content`。
-
-在项目根目录或上传包解压目录打开 PowerShell，将游戏路径换成自己的安装目录，再运行[游戏自带上传器](https://steamcommunity.com/sharedfiles/filedetails/?id=1767940979)。
-
-```powershell
-$workspace = (Resolve-Path -LiteralPath '.\workshop').Path
-Set-Location -LiteralPath 'D:\SteamLibrary\steamapps\common\SlayTheSpire'
-.\jre\bin\java.exe "-Dfile.encoding=UTF-8" -jar .\mod-uploader.jar upload -w "$workspace"
-```
-
-首次上传默认为私密。保留上传器写回 `workshop/config.json` 的 `steamPublishedID`，检查页面和封面，将 ModTheSpire 与 BaseMod 添加为必需物品。确认后把同一文件中的 `visibility` 改为 `public`，在游戏目录重跑最后一行。后续更新沿用这个目录和 ID，替换 JAR、更新 `changeNote` 后再次上传。
