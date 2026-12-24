@@ -93,6 +93,8 @@ final class WordPrompt {
         focus(null);
     }
 
+    boolean hasSelection() { return held != null; }
+
     private void focus(WordCard card) {
         keyboard = card != null;
         hideCursor(keyboard);

@@ -11,20 +11,27 @@ import com.megacrit.cardcrawl.actions.common.DrawCardAction;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
 import com.megacrit.cardcrawl.helpers.RelicLibrary;
 import com.megacrit.cardcrawl.helpers.TipHelper;
+import com.megacrit.cardcrawl.helpers.input.InputAction;
+import com.megacrit.cardcrawl.helpers.input.InputHelper;
 import com.megacrit.cardcrawl.monsters.AbstractMonster;
 import com.megacrit.cardcrawl.rooms.AbstractRoom;
+import com.megacrit.cardcrawl.ui.buttons.EndTurnButton;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.file.Paths;
 
 @SpireInitializer
 public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurnStartPostDrawSubscriber,
         PostBattleSubscriber {
+    private static final String TOGETHER_IN_SPIRE = "spireTogether";
     private static BetterVocab instance;
     private Study study;
     private ProgressFile file;
+    private Field multiplayerConnection;
     private AbstractGameAction pendingDraw;
     private WordPrompt prompt;
     private AbstractRoom room;
+    private boolean multiplayerPrompt, closeAfterSelection;
     boolean saveFailed;
 
     public static void initialize() {
@@ -34,6 +41,13 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
 
     @Override
     public void receivePostInitialize() {
+        if (Loader.isModLoaded(TOGETHER_IN_SPIRE)) {
+            try {
+                multiplayerConnection = Class.forName("spireTogether.SpireTogetherMod").getField("isConnected");
+            } catch (ReflectiveOperationException failure) {
+                failure.printStackTrace();
+            }
+        }
         try {
             file = new ProgressFile(Paths.get(SpireConfig.makeFilePath("BetterVocab", "study", "json")));
             study = new Study(new Lexicon(), file.load());
@@ -62,7 +76,12 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
     @Override
     public void receiveOnPlayerTurnStartPostDraw() {
         pendingDraw = null;
-        if (study == null || !study.data.enabled || prompt != null) return;
+        if (multiplayerPrompt) {
+            closeAfterSelection = true;
+            if (!prompt.hasSelection()) close();
+            return;
+        }
+        if (study == null || !study.data.enabled || prompt != null || inMultiplayer()) return;
         // Both the opening hand and later turns queue the draw before this callback.
         // Remember the action itself so a mid-turn draw can never trigger another prompt.
         for (AbstractGameAction action : AbstractDungeon.actionManager.actions) {
@@ -74,8 +93,23 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
         }
     }
 
-    private void beforeDraw() {
-        pendingDraw = null;
+    private boolean inMultiplayer() {
+        if (multiplayerConnection == null) return false;
+        try {
+            return multiplayerConnection.getBoolean(null);
+        } catch (IllegalAccessException failure) {
+            throw new IllegalStateException(failure);
+        }
+    }
+
+    private void afterMultiplayerEndTurn() {
+        if (study == null || !study.data.enabled || prompt != null || AbstractDungeon.isScreenUp
+                || AbstractDungeon.currMapNode == null) return;
+        room = AbstractDungeon.getCurrRoom();
+        openPrompt(true);
+    }
+
+    private void openPrompt(boolean multiplayer) {
         if (!inCombat()) return;
         int monsters = 0;
         if (room.monsters != null) {
@@ -88,6 +122,7 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
             WordPrompt turn = new WordPrompt(study, Study.today(), monsters);
             if (turn.cards.isEmpty()) return;
             prompt = turn;
+            multiplayerPrompt = multiplayer;
         } catch (RuntimeException failure) {
             failure.printStackTrace();
         }
@@ -98,6 +133,7 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
         pendingDraw = null;
         prompt = null;
         room = null;
+        multiplayerPrompt = closeAfterSelection = false;
     }
 
     @Override
@@ -115,8 +151,13 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
 
     private boolean visible() {
         if (prompt == null || !inCombat()) return false;
+        if (multiplayerPrompt && !inMultiplayer()) {
+            close();
+            return false;
+        }
         if (AbstractDungeon.isScreenUp) {
             prompt.cancelAim();
+            if (closeAfterSelection) close();
             return false;
         }
         return true;
@@ -132,23 +173,54 @@ public final class BetterVocab implements PostInitializeSubscriber, OnPlayerTurn
 
     private void update() {
         if (prompt.update(new Ui(null))) save();
-        if (prompt.cards.isEmpty()) close();
+        if (prompt.cards.isEmpty() || (closeAfterSelection && !prompt.hasSelection())) close();
     }
 
-    // Keep game input bookkeeping running. Pause only the dungeon while the prompt is visible,
-    // including the release frame, without changing screen flags, actions, energy or the hand.
+    // Together in Spire returns early here after sending the local end-turn request.
+    @SpirePatch(cls = "spireTogether.patches.network.EndTurnPatches$EndTurnPatcher", method = "Prefix",
+            paramtypez = {EndTurnButton.class, boolean.class}, requiredModId = TOGETHER_IN_SPIRE)
+    public static class TogetherEndTurn {
+        public static SpireReturn<Void> Postfix(SpireReturn<Void> result) {
+            if (result.isPresent() && instance != null) instance.afterMultiplayerEndTurn();
+            return result;
+        }
+    }
+
     @SpirePatch(clz = AbstractDungeon.class, method = "update")
     public static class Modal {
+        private static boolean blockGameInput;
+
         public static SpireReturn<Void> Prefix() {
             if (instance == null) return SpireReturn.Continue();
             if (instance.pendingDraw != null && !AbstractDungeon.isScreenUp
                     && AbstractDungeon.actionManager.currentAction == instance.pendingDraw) {
-                instance.beforeDraw();
+                instance.pendingDraw = null;
+                instance.openPrompt(false);
                 if (instance.prompt != null) return SpireReturn.Return();
             }
             if (!instance.visible()) return SpireReturn.Continue();
+            boolean multiplayer = instance.multiplayerPrompt;
             instance.update();
-            return SpireReturn.Return();
+            if (!multiplayer) return SpireReturn.Return();
+
+            // Keep processing the shared turn while the study overlay owns local input.
+            // Consume the dismissal frame too, so releasing a word cannot play a game card.
+            InputHelper.updateLast();
+            InputHelper.isMouseDown = InputHelper.isMouseDown_R = false;
+            blockGameInput = true;
+            return SpireReturn.Continue();
+        }
+
+        public static void Postfix() {
+            blockGameInput = false;
+        }
+    }
+
+    @SpirePatch(clz = InputAction.class, method = "isJustPressed")
+    @SpirePatch(clz = InputAction.class, method = "isPressed")
+    public static class PromptKeyboard {
+        public static SpireReturn<Boolean> Prefix() {
+            return Modal.blockGameInput ? SpireReturn.Return(false) : SpireReturn.Continue();
         }
     }
 }
