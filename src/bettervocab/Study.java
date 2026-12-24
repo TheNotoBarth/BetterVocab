@@ -102,7 +102,28 @@ final class Study {
     }
 
     private int remaining(int day) {
-        return data.target > 0 ? Math.max(0, data.target - completed(day)) : Integer.MAX_VALUE;
+        return remaining(day, data.newOnly || data.target == 0 ? 0 : pendingReviews(day));
+    }
+
+    private int remaining(int day, int reviews) {
+        if (data.target == 0) return Integer.MAX_VALUE;
+        if (reviewOverflow(day, reviews)) return reviews;
+        return Math.max(0, data.target - completed(day));
+    }
+
+    private boolean reviewOverflow(int day, int reviews) {
+        Day done = stats(day);
+        return !data.newOnly && reviews + done.total() - done.fresh > data.target;
+    }
+
+    private int pendingReviews(int day) {
+        int count = 0;
+        for (Map.Entry<String, Memory> entry : data.learned.entrySet()) {
+            Memory m = entry.getValue();
+            if (m.lastDay != day && (data.selected.contains(entry.getKey())
+                    || !m.mastered && m.dueDay <= day)) count++;
+        }
+        return count;
     }
 
     boolean finished(int day) {
@@ -122,7 +143,7 @@ final class Study {
     }
 
     List<String> turn(int day, int monsters) {
-        if (!data.enabled || finished(day)) return Collections.emptyList();
+        if (!data.enabled) return Collections.emptyList();
         long count = Math.max(1, data.perTurn) * (data.byMonsters ? (long) monsters : 1L);
         if (count <= 0) return Collections.emptyList();
         return new Plan(day, (int) Math.min(Integer.MAX_VALUE, count), false).words;
@@ -136,7 +157,8 @@ final class Study {
 
         Plan(int day, int limit, boolean forecast) {
             this.limit = limit;
-            left = forecast || data.stopAtGoal ? remaining(day) : Integer.MAX_VALUE;
+            int reviewsLeft = data.newOnly || data.target == 0 ? 0 : pendingReviews(day);
+            left = forecast || data.stopAtGoal ? remaining(day, reviewsLeft) : Integer.MAX_VALUE;
             if (full()) return;
             List<String> reviews = new ArrayList<>(), retries = new ArrayList<>();
             int shown = stats(day).shown;
@@ -158,7 +180,7 @@ final class Study {
             while (!full() && i < retries.size() && data.learned.get(retries.get(i)).retryAt <= shown)
                 words.add(retries.get(i++));
             // After the daily target, serve overdue reviews before extra book words.
-            boolean freshFirst = data.newFirst && completed(day) < data.target;
+            boolean freshFirst = data.newFirst && completed(day) < data.target && !reviewOverflow(day, reviewsLeft);
             if (freshFirst) addNew(day);
             for (String word : data.selected) {
                 if (full()) return;
@@ -202,15 +224,10 @@ final class Study {
     }
 
     int newSlots(int day) {
-        int reviews = 0;
-        if (!data.newOnly && !data.newFirst) {
-            for (Map.Entry<String, Memory> entry : data.learned.entrySet()) {
-                Memory m = entry.getValue();
-                if (m.lastDay != day && (data.selected.contains(entry.getKey())
-                        || !m.mastered && m.dueDay <= day)) reviews++;
-            }
-        }
-        return Math.max(0, data.target - completed(day) - reviews);
+        if (data.target == 0) return 0;
+        int reviews = data.newOnly ? 0 : pendingReviews(day);
+        if (reviewOverflow(day, reviews)) return 0;
+        return Math.max(0, data.target - completed(day) - (data.newFirst ? 0 : reviews));
     }
 
     int pending(int day) {

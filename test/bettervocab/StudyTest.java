@@ -134,6 +134,32 @@ public final class StudyTest {
                 && cleared.removed.isEmpty() && cleared.perTurn == 2;
     }
 
+    private static void overduePlan(Lexicon dictionary, int day) {
+        Study s = new Study(dictionary, new Study.Data());
+        s.data.book = Lexicon.Book.MANUAL;
+        s.data.target = 2;
+        s.data.stopAtGoal = true;
+        s.data.newFirst = true;
+        s.data.selected.add("ruler");
+        s.answer("book", FORGOT, day - 1, 100);
+        s.answer("apple", FORGOT, day - 2, 100);
+        s.answer("time", FORGOT, day - 2, 100);
+        s.answer("take off", FORGOT, day - 1, 100);
+        s.data.learned.get("take off").mastered = true;
+        s.answer("look up", KNOWN, day, 100);
+
+        Set<String> expected = new HashSet<>(Arrays.asList("book", "apple", "time"));
+        assert s.pending(day) == 3 && s.newSlots(day) == 0;
+        assert new HashSet<>(s.turn(day, 5)).equals(expected);
+        while (!expected.isEmpty()) {
+            String word = next(s, day);
+            assert expected.remove(word) : word;
+            s.answer(word, KNOWN, day, 100);
+            assert s.pending(day) == expected.size();
+        }
+        assert s.finished(day) && next(s, day) == null && s.data.selected.contains("ruler");
+    }
+
     public static void main(String[] args) throws Exception {
         long start = System.currentTimeMillis();
         Lexicon dict = new Lexicon();
@@ -212,6 +238,7 @@ public final class StudyTest {
         previews(dict, day);
         progress(dict, day, file);
         plans(dict, day, file);
+        overduePlan(dict, day);
         System.out.println("通过：真实词典、逐行短语、选词、多卡、每日指标、学习顺序、移出及清空、换书、重启、日内与跨日调度、统计。"
                 + answered + " 次模拟反馈，" + (System.currentTimeMillis() - start) + " ms");
     }
