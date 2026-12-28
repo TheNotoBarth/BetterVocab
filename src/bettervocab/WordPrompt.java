@@ -183,10 +183,16 @@ final class WordPrompt {
             cards.clear();
             return false;
         }
+        if (InputHelper.justClickedRight) {
+            WordCard card = hovered != null && hovered.over(ui) ? hovered : underMouse(ui);
+            if (card != null) Pronunciation.speak(card.entry.word);
+            else cancelAim();
+            layout(ui, false);
+            return false;
+        }
         WordCard shortcut = hotkey();
-        if (InputHelper.justClickedRight || InputActionSet.releaseCard.isJustPressed()
-                || (shortcut != null && shortcut == held)) {
-            focus(keyboard && !InputHelper.justClickedRight ? held : null);
+        if (InputActionSet.releaseCard.isJustPressed() || (shortcut != null && shortcut == held)) {
+            focus(keyboard ? held : null);
             layout(ui, false);
             return false;
         }

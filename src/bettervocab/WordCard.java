@@ -121,7 +121,13 @@ final class WordCard {
                         245 * z, z, 18, true, Settings.CREAM_COLOR);
             }
         } else {
-            ui.cardText(descFont, "按住查看", x, y, 0, -109 * z, 202 * z, z, 18, true, Settings.CREAM_COLOR);
+            boolean mouseOver = hovered && !focused;
+            ui.cardText(descFont, "按住查看", x, y, 0, (mouseOver ? -94 : -109) * z,
+                    202 * z, z, 18, true, Settings.CREAM_COLOR);
+            if (mouseOver) {
+                ui.cardText(descFont, Pronunciation.available() ? "右键发音" : "发音不可用",
+                        x, y, 0, -124 * z, 202 * z, z, 18, true, Ui.MUTED);
+            }
         }
         if (hovered) drawTips(ui, z, showMeaning);
     }
