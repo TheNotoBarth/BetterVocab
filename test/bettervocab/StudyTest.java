@@ -160,6 +160,28 @@ public final class StudyTest {
         assert s.finished(day) && next(s, day) == null && s.data.selected.contains("ruler");
     }
 
+    private static void languages(Lexicon dictionary, int day, ProgressFile file) throws Exception {
+        Study s = new Study(dictionary, new Study.Data());
+        s.answer("apple", KNOWN, day, 300);
+        s.toggle("book");
+        s.data.book = Lexicon.Book.N5;
+        Study.Batch words = s.preview("学校\nがっこう\n開く\napple");
+        assert words.accepted.containsAll(Arrays.asList("学校（がっこう）", "開く（あく）", "開く（ひらく）"));
+        assert words.missing.equals(Collections.singletonList("apple"));
+        s.progress().selected.addAll(words.accepted);
+        assert "学校（がっこう）".equals(next(s, day));
+        s.answer(next(s, day), KNOWN, day, 500);
+        file.save(s.data);
+        s = new Study(dictionary, file.load());
+        s.data.book = Lexicon.Book.JA_MANUAL;
+        assert s.stats(day).millis == 500 && !s.progress().selected.contains("book");
+        s.clear();
+        assert next(s, day) == null;
+        s.data.book = Lexicon.Book.MANUAL;
+        assert "book".equals(next(s, day)) && s.stats(day).millis == 300;
+        assert s.progress().learned.containsKey("apple");
+    }
+
     public static void main(String[] args) throws Exception {
         long start = System.currentTimeMillis();
         Lexicon dict = new Lexicon();
@@ -213,9 +235,9 @@ public final class StudyTest {
         file.save(s.data);
         assert file.load().learned.size() == 8;
         for (Lexicon.Book book : Lexicon.Book.values()) {
-            if (book == Lexicon.Book.MANUAL) continue;
+            if (book.manual()) continue;
             List<String> words = dict.words(book);
-            assert words.size() > 1000;
+            assert words.size() > (book.japanese ? 500 : 1000);
             for (String word : words.subList(0, 3)) assert dict.find(word).word.equals(word);
         }
         // Simulate missed days, changing books and a mixture of successful and failed recalls.
@@ -239,6 +261,7 @@ public final class StudyTest {
         progress(dict, day, file);
         plans(dict, day, file);
         overduePlan(dict, day);
+        languages(dict, day, file);
         System.out.println("通过：真实词典、逐行短语、选词、多卡、每日指标、学习顺序、移出及清空、换书、重启、日内与跨日调度、统计。"
                 + answered + " 次模拟反馈，" + (System.currentTimeMillis() - start) + " ms");
     }

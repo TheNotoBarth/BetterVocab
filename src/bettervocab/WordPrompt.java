@@ -36,7 +36,7 @@ final class WordPrompt {
         for (String word : study.turn(day, monsters)) {
             Lexicon.Entry entry = study.dictionary.find(word);
             if (entry == null) continue;
-            Memory memory = study.data.learned.get(word);
+            Memory memory = study.progress().learned.get(word);
             String type = memory == null ? "新学" : memory.lastDay == day ? "巩固" : "复习";
             cards.add(new WordCard(entry, type, ui));
         }
@@ -185,7 +185,7 @@ final class WordPrompt {
         }
         if (InputHelper.justClickedRight) {
             WordCard card = hovered != null && hovered.over(ui) ? hovered : underMouse(ui);
-            if (card != null) Pronunciation.speak(card.entry.word);
+            if (card != null && card.entry.reading == null) Pronunciation.speak(card.entry.word);
             else cancelAim();
             layout(ui, false);
             return false;

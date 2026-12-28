@@ -12,18 +12,23 @@ final class Study {
         int total() { return known + fuzzy + forgot; }
     }
 
-    static final class Data {
+    static class Progress {
+        Set<String> selected = new LinkedHashSet<>();
+        Map<String, Memory> learned = new LinkedHashMap<>();
+        // Don't auto-pick a removed word again. Keep only its last date for today's count.
+        Map<String, Integer> removed = new HashMap<>();
+        Map<Integer, Day> history = new TreeMap<>();
+    }
+
+    // English progress stays at the root of study.json. Both languages share preferences.
+    static final class Data extends Progress {
         boolean enabled = true;
         Book book = Book.CET4;
         int target = 50;
         int perTurn = 1;
         boolean byMonsters = true;
         boolean newFirst, newOnly, stopAtGoal;
-        Set<String> selected = new LinkedHashSet<>();
-        Map<String, Memory> learned = new LinkedHashMap<>();
-        // Don't auto-pick a removed word again. Keep only its last date for today's count.
-        Map<String, Integer> removed = new HashMap<>();
-        Map<Integer, Day> history = new TreeMap<>();
+        Progress japanese = new Progress();
     }
 
     static final class Batch {
@@ -42,7 +47,11 @@ final class Study {
 
     static int today() { return (int) LocalDate.now().toEpochDay(); }
 
-    Day stats(int day) { return data.history.getOrDefault(day, new Day()); }
+    Progress progress(Book book) { return book.japanese ? data.japanese : data; }
+
+    Progress progress() { return progress(data.book); }
+
+    Day stats(int day) { return progress().history.getOrDefault(day, new Day()); }
 
     Batch preview(String text) {
         Batch batch = new Batch();
@@ -51,20 +60,23 @@ final class Study {
             String key = Lexicon.key(line.replace("\uFEFF", ""));
             if (!key.isEmpty() && !keys.add(key)) batch.duplicates++;
         }
-        dictionary.resolve(keys).forEach((key, word) -> {
-            if (word == null) batch.missing.add(key);
-            else if (data.learned.containsKey(word) || data.selected.contains(word)) batch.duplicates++;
-            else batch.accepted.add(word);
+        Set<String> seen = new HashSet<>();
+        dictionary.resolve(keys, data.book).forEach((key, words) -> {
+            if (words.isEmpty()) batch.missing.add(key);
+            for (String word : words) {
+                if (!seen.add(word) || !isNew(word)) batch.duplicates++;
+                else batch.accepted.add(word);
+            }
         });
         return batch;
     }
 
     List<String> bookWords() {
-        return data.book == Book.MANUAL ? new ArrayList<>(data.selected) : dictionary.words(data.book);
+        return data.book.manual() ? new ArrayList<>(progress().selected) : dictionary.words(data.book);
     }
 
     boolean isNew(String word) {
-        return !data.learned.containsKey(word) && !data.selected.contains(word);
+        return !progress().learned.containsKey(word) && !progress().selected.contains(word);
     }
 
     int select(int count, boolean random) {
@@ -74,26 +86,29 @@ final class Study {
         int added = 0;
         for (String word : pool) {
             if (added >= count) break;
-            if (isNew(word) && data.selected.add(word)) added++;
+            if (isNew(word) && progress().selected.add(word)) added++;
         }
         return added;
     }
 
     void toggle(String word) {
-        if (!data.selected.remove(word)) data.selected.add(word);
+        Set<String> selected = progress().selected;
+        if (!selected.remove(word)) selected.add(word);
     }
 
     void forget(String word) {
-        Memory old = data.learned.remove(word);
-        data.selected.remove(word);
-        if (old != null) data.removed.put(word, old.lastDay);
+        Progress p = progress();
+        Memory old = p.learned.remove(word);
+        p.selected.remove(word);
+        if (old != null) p.removed.put(word, old.lastDay);
     }
 
     void clear() {
-        data.learned.clear();
-        data.selected.clear();
-        data.removed.clear();
-        data.history.clear();
+        Progress p = progress();
+        p.learned.clear();
+        p.selected.clear();
+        p.removed.clear();
+        p.history.clear();
     }
 
     int completed(int day) {
@@ -118,9 +133,10 @@ final class Study {
 
     private int pendingReviews(int day) {
         int count = 0;
-        for (Map.Entry<String, Memory> entry : data.learned.entrySet()) {
+        Progress p = progress();
+        for (Map.Entry<String, Memory> entry : p.learned.entrySet()) {
             Memory m = entry.getValue();
-            if (m.lastDay != day && (data.selected.contains(entry.getKey())
+            if (m.lastDay != day && (p.selected.contains(entry.getKey())
                     || !m.mastered && m.dueDay <= day)) count++;
         }
         return count;
@@ -131,13 +147,14 @@ final class Study {
     }
 
     private boolean studiedToday(String word, Memory m, int day) {
-        return m == null || m.reviewDays == 0 ? Objects.equals(data.removed.get(word), day) : m.lastDay == day;
+        return m == null || m.reviewDays == 0 ? Objects.equals(progress().removed.get(word), day) : m.lastDay == day;
     }
 
     int selectedNew(int day) {
         int count = 0;
-        for (String word : data.selected) {
-            if (!data.learned.containsKey(word) && !Objects.equals(data.removed.get(word), day)) count++;
+        Progress p = progress();
+        for (String word : p.selected) {
+            if (!p.learned.containsKey(word) && !Objects.equals(p.removed.get(word), day)) count++;
         }
         return count;
     }
@@ -151,6 +168,7 @@ final class Study {
 
     // Reserve distinct words without consuming the queue. Only a submitted rating changes memory.
     private final class Plan {
+        final Progress progress = progress();
         final List<String> words = new ArrayList<>();
         final int limit;
         int left;
@@ -162,29 +180,29 @@ final class Study {
             if (full()) return;
             List<String> reviews = new ArrayList<>(), retries = new ArrayList<>();
             int shown = stats(day).shown;
-            for (String word : data.selected) {
-                if (!forecast && studiedToday(word, data.learned.get(word), day)) {
+            for (String word : progress.selected) {
+                if (!forecast && studiedToday(word, progress.learned.get(word), day)) {
                     words.add(word);
                     if (full()) return;
                 }
             }
-            data.learned.forEach((word, m) -> {
-                if (m.mastered || data.selected.contains(word)) return;
+            progress.learned.forEach((word, m) -> {
+                if (m.mastered || progress.selected.contains(word)) return;
                 if (m.lastDay == day) {
                     if (!forecast && m.retryAt > 0) retries.add(word);
                 } else if (m.dueDay <= day) reviews.add(word);
             });
-            retries.sort(Comparator.comparingInt(w -> data.learned.get(w).retryAt));
-            reviews.sort(Comparator.comparingDouble(w -> data.learned.get(w).recall(day)));
+            retries.sort(Comparator.comparingInt(w -> progress.learned.get(w).retryAt));
+            reviews.sort(Comparator.comparingDouble(w -> progress.learned.get(w).recall(day)));
             int i = 0;
-            while (!full() && i < retries.size() && data.learned.get(retries.get(i)).retryAt <= shown)
+            while (!full() && i < retries.size() && progress.learned.get(retries.get(i)).retryAt <= shown)
                 words.add(retries.get(i++));
             // After the daily target, serve overdue reviews before extra book words.
             boolean freshFirst = data.newFirst && completed(day) < data.target && !reviewOverflow(day, reviewsLeft);
             if (freshFirst) addNew(day);
-            for (String word : data.selected) {
+            for (String word : progress.selected) {
                 if (full()) return;
-                Memory m = data.learned.get(word);
+                Memory m = progress.learned.get(word);
                 if (m != null && m.lastDay != day) add(word, !data.newOnly);
             }
             for (String word : reviews) {
@@ -204,20 +222,20 @@ final class Study {
 
         private void addNew(int day) {
             if (data.target == 0) return;
-            for (String word : data.selected) {
+            for (String word : progress.selected) {
                 if (full()) return;
-                if (!data.learned.containsKey(word) && !Objects.equals(data.removed.get(word), day)) add(word, true);
+                if (!progress.learned.containsKey(word) && !Objects.equals(progress.removed.get(word), day)) add(word, true);
             }
             for (String word : dictionary.words(data.book)) {
                 if (full()) return;
-                if (isNew(word) && !data.removed.containsKey(word)) add(word, true);
+                if (isNew(word) && !progress.removed.containsKey(word)) add(word, true);
             }
         }
     }
 
     int due(int day) {
         int count = 0;
-        for (Memory m : data.learned.values()) {
+        for (Memory m : progress().learned.values()) {
             if (!m.mastered && m.dueDay == day) count++;
         }
         return count;
@@ -235,7 +253,7 @@ final class Study {
     }
 
     String previewAnswer(String word, Answer answer, int day) {
-        Memory m = data.learned.get(word);
+        Memory m = progress().learned.get(word);
         if (m == null) m = new Memory();
         if (m.mastered) return "暂停复习";
         int days = m.previewDays(day, answer, dictionary.difficulty(word));
@@ -248,9 +266,10 @@ final class Study {
     }
 
     void answer(String word, Answer answer, int day, long millis) {
-        Day today = data.history.computeIfAbsent(day, n -> new Day());
-        Memory m = data.learned.computeIfAbsent(word, w -> new Memory());
-        data.selected.remove(word);
+        Progress p = progress();
+        Day today = p.history.computeIfAbsent(day, n -> new Day());
+        Memory m = p.learned.computeIfAbsent(word, w -> new Memory());
+        p.selected.remove(word);
         today.shown++;
         today.millis += millis;
         if (!studiedToday(word, m, day)) {
@@ -261,7 +280,7 @@ final class Study {
                 case FORGOT: today.forgot++; break;
             }
         }
-        data.removed.remove(word);
+        p.removed.remove(word);
         m.record(day, answer, dictionary.difficulty(word), today.shown);
     }
 }

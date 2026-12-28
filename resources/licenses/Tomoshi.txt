@@ -1,0 +1,21 @@
+BetterVocab 日语词表（bettervocab/japanese.tsv）
+
+数据来自 Tomoshi (Y1Z) 的开放词典 v2026-11-16。
+https://github.com/tomoshi-app/tomoshi-dict-data/releases/tag/v2026-11-16
+https://github.com/tomoshi-app/tomoshi-dict-data/blob/main/NOTICE.md
+
+JMdict is the property of the Electronic Dictionary Research and Development
+Group (EDRDG) and is used in conformance with the Group's licence.
+https://www.edrdg.org/edrdg/licence.html
+
+Tomoshi 将 JMdict 重组为 SQLite，去除例句，依据优先级生成排序，并用语言模型辅助
+翻译中文释义。中文释义 © Y1Z。词汇分级源于 Jonathan Waller 的 JLPT Resources
+以及 stephenmk 整理的 yomitan-jlpt-vocab，属于社区估计。
+https://www.tanos.co.uk/jlpt/
+https://github.com/stephenmk/yomitan-jlpt-vocab
+
+BetterVocab 从 entries、zh_defs、vocab_jlpt 和 freq_rank 提取分级词汇，选用常用
+写法和首个假名读音，调整部分同音词义项，合并同形同读的释义和级别，转为 TSV。
+此日语词表及上述来源数据按 Creative Commons Attribution-ShareAlike 4.0
+International (CC BY-SA 4.0) 许可共享。
+https://creativecommons.org/licenses/by-sa/4.0/

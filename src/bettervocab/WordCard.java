@@ -35,11 +35,11 @@ final class WordCard {
         boolean overflow = allLines.size() > 5;
         lines = overflow ? ui.wrapNative(FontHelper.cardDescFont_L, entry.meaning, 236, 1, 18, 5) : allLines;
         meaningTip = overflow ? ui.wrapNative(FontHelper.tipBodyFont, entry.meaning, 276, 1, 17, 28) : null;
-        if (entry.word.length() > 15) {
-            List<String> allPhrase = ui.wrapNative(FontHelper.cardTitleFont, entry.word, 218, 0.87f, 18, 5);
+        if (entry.spelling.length() > 15) {
+            List<String> allPhrase = ui.wrapNative(FontHelper.cardTitleFont, entry.spelling, 218, 0.87f, 18, 5);
             boolean phraseOverflow = allPhrase.size() > 4;
-            phrase = phraseOverflow ? ui.wrapNative(FontHelper.cardTitleFont, entry.word, 218, 0.87f, 18, 4) : allPhrase;
-            phraseTip = phraseOverflow ? ui.wrapNative(FontHelper.tipBodyFont, entry.word, 276, 1, 17, 10) : null;
+            phrase = phraseOverflow ? ui.wrapNative(FontHelper.cardTitleFont, entry.spelling, 218, 0.87f, 18, 4) : allPhrase;
+            phraseTip = phraseOverflow ? ui.wrapNative(FontHelper.tipBodyFont, entry.spelling, 276, 1, 17, 10) : null;
         } else {
             phrase = null;
             phraseTip = null;
@@ -91,7 +91,8 @@ final class WordCard {
         }
         ui.region(ImageMaster.CARD_SKILL_BG_BLUE, x, y, z, Color.WHITE);
         AtlasRegion art = CardLibrary.getCard(Insight.ID).portrait;
-        ui.sb.setColor(phrase != null ? DIM_ART : Color.WHITE);
+        boolean showKana = entry.reading != null && !entry.reading.equals(entry.spelling);
+        ui.sb.setColor(phrase != null || showKana ? DIM_ART : Color.WHITE);
         ui.sb.draw(art, ui.x(x - z * art.packedWidth / 2), ui.y(y + z * (72 - art.packedHeight / 2f)),
                 art.packedWidth * ui.scale * z, art.packedHeight * ui.scale * z);
         ui.sb.setColor(Color.WHITE);
@@ -102,9 +103,12 @@ final class WordCard {
             ui.cardText(FontHelper.buttonLabelFont, InputActionSet.selectCardActions[index].getKeyString(),
                     x, y, 0, labelOffset, 230 * z, z, 23, false, focused ? Settings.GOLD_COLOR : Settings.CREAM_COLOR);
         }
-        String title = phrase == null ? entry.word : entry.word.contains(" ") ? "短语" : "单词";
+        String title = phrase == null ? entry.spelling : entry.spelling.contains(" ") ? "短语" : "单词";
         ui.cardText(FontHelper.cardTitleFont, title, x, y, 0, 175 * z, 240 * z, z, 20, false, Color.WHITE);
-        if (phrase != null) {
+        if (showKana) {
+            ui.cardText(FontHelper.cardTitleFont, entry.reading, x, y, 0, 69 * z,
+                    225 * z, z, 20, false, Settings.CREAM_COLOR);
+        } else if (phrase != null) {
             for (int i = 0; i < phrase.size(); i++) {
                 float offset = 66 + 27 * ((phrase.size() - 1) / 2f - i);
                 ui.cardText(FontHelper.cardTitleFont, phrase.get(i), x, y, 0, offset * z,
@@ -121,10 +125,10 @@ final class WordCard {
                         245 * z, z, 18, true, Settings.CREAM_COLOR);
             }
         } else {
-            boolean mouseOver = hovered && !focused;
-            ui.cardText(descFont, "按住查看", x, y, 0, (mouseOver ? -94 : -109) * z,
+            boolean showSpeech = hovered && !focused && entry.reading == null;
+            ui.cardText(descFont, "按住查看", x, y, 0, (showSpeech ? -94 : -109) * z,
                     202 * z, z, 18, true, Settings.CREAM_COLOR);
-            if (mouseOver) {
+            if (showSpeech) {
                 ui.cardText(descFont, Pronunciation.available() ? "右键发音" : "发音不可用",
                         x, y, 0, -124 * z, 202 * z, z, 18, true, Ui.MUTED);
             }
