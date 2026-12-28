@@ -3,7 +3,7 @@
   "name": "更好的背词mod",
   "author_list": ["Noto"],
   "description": "更好的背词Mod，基于DHP的权威复习间隔，零战斗侵入。",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "sts_version": "12-18-2022",
   "mts_version": "3.30.0",
   "dependencies": ["basemod"]

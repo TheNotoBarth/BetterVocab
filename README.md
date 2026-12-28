@@ -14,9 +14,9 @@ python -X utf8 tools/build.py --test
 
 `--test` 使用游戏自带的 Java 运行 `test/bettervocab/StudyTest.java`，通过临时学习记录验证词典、选词、复习排期和数据读写。测试通过后，脚本将成品写入 `workshop/content/BetterVocab.jar`。
 
-## 本地试用
+## 安装与使用
 
-1. 将构建好的 `BetterVocab.jar` 放入游戏目录的 `mods` 文件夹。
+1. 订阅上方两个前置模组后，在 [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3858164961) 订阅本模组。手动安装可从 [GitHub Releases](https://github.com/TheNotoBarth/BetterVocab/releases/latest) 下载 `BetterVocab.jar` 或自行构建，放入游戏目录的 `mods` 文件夹。两种安装方式任选其一。
 2. 从 Steam 选择带模组启动，在启动器勾选 BaseMod 和「更好的背词mod」。从主菜单的「模组」进入本模组的设置。
 3. 单人游戏在每回合发牌前出词卡。联机使用 Together in Spire 时，结束自己的回合后出词卡。下一回合开始时词卡会自动关闭。如果手上还拿着一张词卡，可以先提交评分或放下它。按 Esc 可以随时跳过剩余词卡，已提交的评分会保留。
 
