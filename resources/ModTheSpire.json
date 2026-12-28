@@ -2,8 +2,8 @@
   "modid": "BetterVocab",
   "name": "更好的背词mod",
   "author_list": ["Noto"],
-  "description": "更好的背词Mod，基于DHP的权威复习间隔，零战斗侵入。",
-  "version": "0.1.6",
+  "description": "回合间背英语或日语，支持中文释义、英语发音和日语假名。按 DHP 模型安排复习，不改变战斗牌组。",
+  "version": "0.1.7",
   "sts_version": "12-18-2022",
   "mts_version": "3.30.0",
   "dependencies": ["basemod"]
